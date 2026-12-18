@@ -1,0 +1,93 @@
+package com.jinweilan.trade;
+
+import com.fasterxml.jackson.databind.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named="TEST_DB_URL", matches="jdbc:mysql://127[.]0[.]0[.]1:3306/jinweilan_test[?].*")
+@Transactional
+@Sql("/demo.sql")
+class WorkflowTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate db;
+    String advisor, trader;
+
+    JsonNode request(String token,String path,Object body,int expected) throws Exception {
+        var req=body==null?get("/api/"+path):post("/api/"+path).contentType("application/json")
+                .content(json.writeValueAsBytes(body));
+        if (token!=null) req.header("Authorization","Bearer "+token);
+        var result=mvc.perform(req).andExpect(status().is(expected)).andReturn();
+        return json.readTree(result.getResponse().getContentAsByteArray()).path("data");
+    }
+
+    String login(String name) throws Exception {
+        String password=UUID.randomUUID().toString();
+        db.update("INSERT INTO sys_user(username,password_hash) VALUES (?,?)",name,
+                new BCryptPasswordEncoder().encode(password));
+        db.update("INSERT INTO sys_role(role_code) VALUES (?)",name);
+        db.update("INSERT INTO sys_user_role SELECT u.id,r.id FROM sys_user u,sys_role r WHERE username=? AND role_code=?",name,name);
+        return request(null,"login",Map.of("username",name,"password",password),200).get("token").asText();
+    }
+
+    @BeforeEach void setup() throws Exception {
+        advisor=login("advisor");
+        trader=login("trader");
+    }
+
+    @Test void permissionsAndExecution() throws Exception {
+        request(null,"workspace",null,401);
+        request(advisor,"workspace",null,200);
+        var plan=Map.of("scope","PORTFOLIO","subject",1,"requestId",UUID.randomUUID());
+        request(trader,"plans",plan,403);
+        var orders=request(advisor,"plans",plan,200);
+        assertEquals(2,orders.size());
+        assertEquals(orders,request(advisor,"plans",plan,200));
+        assertEquals(List.of(101,104),db.queryForList("SELECT account_id FROM trade_order ORDER BY account_id",Integer.class));
+        String first="orders/"+orders.get(0)+"/decision";
+        request(advisor,first,Map.of("scenario","SUCCESS"),403);
+        request(trader,first,Map.of("scenario","TIMEOUT"),409);
+        request(trader,first,Map.of("scenario","SUCCESS"),200);
+        request(trader,first,Map.of("scenario","SUCCESS"),409);
+        assertEquals(4500,db.queryForObject("SELECT amount FROM holding WHERE account_id=101 AND fund_code='F01'",Integer.class));
+        request(trader,"orders/"+orders.get(1)+"/decision",Map.of("scenario","PARTIAL"),200);
+        assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM settlement",Integer.class));
+        long failed=db.queryForObject("SELECT id FROM settlement WHERE outcome='FAIL'",Long.class);
+        request(advisor,"corrections",Map.of("settlement",failed,"target","F02"),409);
+        var correction=Map.of("settlement",failed,"target","F06");
+        long resend=request(advisor,"corrections",correction,200).asLong();
+        request(trader,"orders/"+resend+"/decision",Map.of("scenario","SUCCESS"),200);
+        request(advisor,"corrections",correction,409);
+        assertEquals(1000,db.queryForObject("SELECT amount FROM holding WHERE account_id=104 AND fund_code='F06'",Integer.class));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM correction_record",Integer.class));
+    }
+
+    @Test void isolatedAccountAndRejection() throws Exception {
+        var plan=Map.of("scope","ACCOUNT","subject",103,"requestId",UUID.randomUUID());
+        var ids=request(advisor,"plans",plan,200);
+        assertEquals(1,ids.size());
+        assertEquals("OPEN",db.queryForObject("SELECT kind FROM trade_order",String.class));
+        request(trader,"orders/"+ids.get(0)+"/decision",Map.of("rejection","review"),200);
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM settlement",Integer.class));
+        var next=request(advisor,"plans",Map.of("scope","ACCOUNT","subject",102,"requestId",UUID.randomUUID()),200);
+        request(trader,"orders/"+next.get(0)+"/decision",Map.of("scenario","FAIL"),200);
+        assertEquals(5000,db.queryForObject("SELECT amount FROM holding WHERE account_id=102 AND fund_code='F03'",Integer.class));
+    }
+}
+

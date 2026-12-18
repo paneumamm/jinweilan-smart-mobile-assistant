@@ -1,0 +1,52 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f3f6fa; color: #152b49; font: 14px/1.65 "Microsoft YaHei", sans-serif }
+a { color: #2262ca; display: flex; align-items: center; gap: 12px; text-decoration: none }
+svg { width: 19px; flex: none }
+aside { position: fixed; inset: 0 auto 0 0; width: 222px; background: #102541; color: white; display: flex; flex-direction: column; padding: 22px 16px; overflow: auto }
+aside strong { display: flex; align-items: center; font-size: 23px; gap: 10px; padding-left: 14px; letter-spacing: 2px; margin-bottom: 36px }
+aside strong svg { width: 29px; color: #5acdd5 }
+aside a { color: #cedbec; padding: 12px 16px; margin-bottom: 5px; border-radius: 7px }
+aside a:hover { background: #233d60 }
+aside .router-link-active { background: #245fc6; color: white }
+aside small { display: block; color: #99acc5; padding: 24px 16px 10px; letter-spacing: 1px }
+nav { flex: 1 }
+main { margin-left: 222px }
+header, .health { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap }
+header { padding: 18px 4%; background: white; border-bottom: 1px solid #dee6ef; color: #566880 }
+article { margin: 36px auto; width: 92%; max-width: 1150px }
+h1 { margin: 0; font-size: 27px }
+h2 { margin: 30px 0 14px; font-size: 18px }
+p, .list span { color: #60748e; margin: 6px 0 24px }
+section { background: white; border: 1px solid #dfe7f1; border-radius: 12px; padding: 26px 32px }
+.health { color: #62748b; background: linear-gradient(105deg, #fff, #edf6ff) }
+b { display: block; font-size: 21px; color: #243b5c; margin-top: 5px }
+.ok { color: #087c70 }
+.ok::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0aa997; margin: 0 9px 4px 0 }
+.list { padding: 0; overflow: hidden }
+.list a { display: grid; grid-template-columns: 36px 120px 1fr auto 24px; padding: 20px 26px }
+.list a + a { border-top: 1px solid #edf1f6 }
+.list a:hover { background: #f7fbff }
+.list strong { color: #18385b; font-size: 16px }
+.list span { margin: 0 }
+section small { color: #60718a; background: #eff3f8; padding: 3px 10px; border-radius: 5px }
+.login { max-width: 410px; margin: 10vh auto; display: grid; gap: 16px }
+@media(max-width: 900px) {
+  aside { position: static; width: auto; padding: 12px }
+  aside strong { margin: 0 }
+  nav { display: flex; overflow: auto; white-space: nowrap }
+  aside small, nav svg { display: none }
+  main { margin: 0 }
+  .list a { grid-template-columns: 26px 1fr auto; padding: 16px }
+  .list span { grid-area: 2 / 2 / 3 / 4 }
+  .list svg:last-child { display: none }
+}
+.login { background: white; padding: 32px; border-radius: 12px }
+.tools, .legs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0 }
+.tools label { display: flex; align-items: center; gap: 10px }
+.tools select, header button { background: white; color: #245287; border: 1px solid #cadaec; border-radius: 6px; padding: 8px; cursor: pointer }
+.trading section { margin: 15px 0; line-height: 2 }
+.trading h3 { margin: 0 0 8px }
+.legs { background: #eff6ff; color: #185c99; padding: 10px 16px; border-radius: 6px; font-variant-numeric: tabular-nums }
+.legs span + span { border-left: 1px solid #c4d6eb; padding-left: 12px }
+summary { cursor: pointer; color: #56718f; margin-top: 10px }
+[role=alert]:not(.el-alert) { color: #b12731 }

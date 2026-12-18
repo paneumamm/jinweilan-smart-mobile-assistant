@@ -1,0 +1,15 @@
+.local/
+.env
+.env.*
+!.env.example
+**/target/
+node_modules/
+dist/
+.idea/
+.vscode/
+*.iml
+*.log
+*.tsbuildinfo
+application-local.yml
+*.pem
+*.key

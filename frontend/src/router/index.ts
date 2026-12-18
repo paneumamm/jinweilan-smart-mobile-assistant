@@ -1,0 +1,23 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { Switch, Wallet, Tickets, DocumentChecked, RefreshLeft } from '@element-plus/icons-vue'
+
+export const entries = [
+  { path: '/portfolio-rebalance', title: '组合调仓', desc: '按标准组合调整策略，为符合条件的账户生成计划和指令。', icon: Switch },
+  { path: '/account-rebalance', title: '账户调仓', desc: '对比指定账户的实际持仓和目标配置，单独制定计划。', icon: Wallet },
+  { path: '/trade-order', title: '交易单管理', desc: '查看建仓、调仓和差错处理指令，供交易员下单或驳回。', icon: Tickets },
+  { path: '/settlement', title: '交割单管理', desc: '按财富账户查询逐笔执行结果，关联原始指令。', icon: DocumentChecked },
+  { path: '/correction', title: '差错处理', desc: '从失败交割单发起同类基金替换并追踪重发结果。', icon: RefreshLeft },
+]
+
+export default createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: () => import('../views/dashboard/Home.vue'), meta: { title: '工作台' } },
+    ...entries.map(({ path, title, desc }) => ({
+      path, meta: { title, desc }, component: () => import('../views/Trading.vue')
+    })),
+    { path: '/login', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
+    { path: '/:pathMatch(.*)*', redirect: '/' }
+  ]
+})
+

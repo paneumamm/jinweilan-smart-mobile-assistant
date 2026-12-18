@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: jinweilan-trade
+  profiles:
+    default: dev
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+  flyway:
+    enabled: true
+    clean-disabled: true
+logging:
+  level:
+    root: INFO
+    com.jinweilan.trade: INFO
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

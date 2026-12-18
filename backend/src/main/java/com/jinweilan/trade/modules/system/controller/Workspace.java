@@ -1,0 +1,41 @@
+package com.jinweilan.trade.modules.system.controller;
+
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import com.jinweilan.trade.common.response.ApiResponse;
+import com.jinweilan.trade.modules.portfolio.Portfolios;
+
+@RestController
+public class Workspace {
+    private final JdbcTemplate db;
+    private final Portfolios portfolios;
+    public Workspace(JdbcTemplate db,Portfolios portfolios) { this.db=db; this.portfolios=portfolios; }
+
+    @GetMapping("/api/workspace")
+    @Transactional(readOnly=true)
+    public ApiResponse<Map<String,Object>> load() {
+        var data=new LinkedHashMap<String,Object>();
+        data.put("funds",db.queryForList("SELECT * FROM fund ORDER BY code"));
+        data.put("portfolios",db.queryForList("SELECT * FROM portfolio ORDER BY id"));
+        var accounts=db.queryForList("SELECT id,name,portfolio_id FROM wealth_account ORDER BY id");
+        for (var account:accounts) {
+            var snapshot=portfolios.snapshot((Integer)account.get("id"));
+            account.put("snapshot",snapshot);
+            account.put("matches",snapshot.matches());
+            account.put("preview",snapshot.trades());
+        }
+        data.put("accounts",accounts);
+        data.put("orders",db.queryForList("""
+            SELECT o.*,p.scope FROM trade_order o LEFT JOIN rebalance_plan p ON p.id=o.plan_id ORDER BY o.id DESC
+            """));
+        data.put("items",db.queryForList("""
+            SELECT i.*,s.id settlement_id,s.reason,s.outcome,s.executed,s.created_at settled_at,c.new_order_id
+            FROM trade_item i LEFT JOIN settlement s ON i.id=s.item_id
+            LEFT JOIN correction_record c ON s.id=c.settlement_id ORDER BY i.id DESC
+            """));
+        data.put("logs",db.queryForList("SELECT * FROM operation_log ORDER BY id DESC"));
+        return ApiResponse.ok(data);
+    }
+}
