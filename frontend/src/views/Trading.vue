@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElAlert, ElMessageBox } from 'element-plus'
 import { api, session, type Workspace, type Item } from '../api/trade'
+import PortfolioOverview from './portfolio/PortfolioOverview.vue'
 
 const route = useRoute()
 const data = ref<Workspace>()
@@ -10,6 +11,7 @@ const busy = ref(false)
 const error = ref('')
 const note = ref('')
 const portfolio = ref(1)
+const batchFilter = ref<'all' | 'adjust' | 'balanced' | 'excluded'>('all')
 const account = ref(0)
 const kind = ref('')
 const scenario = ref('SUCCESS')
@@ -19,6 +21,15 @@ const batch = computed(()=>route.path==='/portfolio-rebalance')
 const correction = computed(()=>route.path==='/correction')
 const planning = computed(()=>batch.value || route.path==='/account-rebalance')
 const selected = computed(()=>data.value?.accounts.filter(a=>batch.value?a.portfolio_id===portfolio.value:a.id===account.value) || [])
+const visibleAccounts = computed(() => {
+  if (!batch.value || batchFilter.value === 'all') return selected.value
+  return selected.value.filter(a => {
+    if (batchFilter.value === 'excluded') return !a.matches
+    if (batchFilter.value === 'balanced') return a.matches && !a.preview.length
+    return a.matches && a.preview.length > 0
+  })
+})
+watch(portfolio, () => { batchFilter.value = 'all' })
 const orders = computed(()=>data.value?.orders.filter(o=>(!account.value || o.account_id===account.value)
   && (!kind.value || o.kind===kind.value)) || [])
 const results = computed(()=>data.value?.items.filter(i=>i.settlement_id && (!correction.value || i.outcome==='FAIL')
@@ -44,6 +55,7 @@ async function refresh() {
 }
 watch(()=>route.path,()=>{
   kind.value=''
+  batchFilter.value='all'
   account.value=0
   note.value=''
   void refresh()
@@ -104,8 +116,10 @@ async function reject(id:number) {
       </div>
       <ElAlert v-if="note" :title="note" type="success" @close="note=''"/>
       <template v-if="planning">
-        <p v-if="batch">仅处理持有基金集合与标准组合相同的账户。金额按最新快照计算，单位为元。</p>
-        <section v-for="a in selected" :key="a.id">
+        <p v-if="batch">仅处理持有基金集合与标准组合相同的账户。金额按最新快照计算，单位为元。筛选仅影响账户列表，制单仍处理整个所选组合。</p>
+        <PortfolioOverview v-if="batch" v-model="batchFilter" :accounts="selected" :funds="data.funds"/>
+        <section v-if="!visibleAccounts.length">当前筛选下暂无账户。</section>
+        <section v-for="a in visibleAccounts" :key="a.id">
           <h3>{{ a.id }} · {{ a.name }}　<small>{{ batch && !a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标' }}</small></h3>
           <div>现金 {{ money(a.snapshot.cash) }} 元　·　目标配置
             <span v-for="(weight,code) in a.snapshot.weights" :key="code">　{{ fund(code) }} {{ weight.toLocaleString('zh-CN',{style:'percent',maximumFractionDigits:6}) }}</span>
