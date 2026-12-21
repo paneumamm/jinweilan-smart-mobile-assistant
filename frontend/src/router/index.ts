@@ -1,3 +1,4 @@
+import { session } from '../api/trade'
 import { createRouter, createWebHistory } from 'vue-router'
 import { Switch, Wallet, Tickets, DocumentChecked, RefreshLeft } from '@element-plus/icons-vue'
 
@@ -9,15 +10,21 @@ export const entries = [
   { path: '/correction', title: '差错处理', desc: '从失败交割单发起同类基金替换并追踪重发结果。', icon: RefreshLeft },
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: () => import('../views/dashboard/Home.vue'), meta: { title: '工作台' } },
     ...entries.map(({ path, title, desc }) => ({
       path, meta: { title, desc }, component: () => import('../views/Trading.vue')
     })),
-    { path: '/login', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
+    { path: '/login', redirect: '/login/advisor' },
+    { path: '/login/:role(advisor|trader)', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })
 
+router.beforeEach(to => {
+  if (to.path.startsWith('/login')) return session.value ? '/' : true
+  return session.value ? true : '/login/advisor'
+})
+export default router

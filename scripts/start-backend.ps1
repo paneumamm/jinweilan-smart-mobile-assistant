@@ -17,6 +17,7 @@ if ($useLocal -and (Test-Path $localCredential)) {
   foreach ($user in (Import-Clixml $demoFile)) {
     Set-Item "Env:DEMO_$($user.UserName.ToUpperInvariant())" ($user.GetNetworkCredential().Password)
   }
+  if ($env:JWL_DISABLE_SHORTCUTS -ne "1") { $env:JWL_LOCAL_PIN = "123456" }
   $credential = Import-Clixml $localCredential
   $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
   $env:DB_USER = $credential.UserName
@@ -31,6 +32,7 @@ try {
 } finally {
   Pop-Location
   if ($useLocal) {
+    $env:JWL_LOCAL_PIN = $null
     $env:DEMO_ADVISOR = $null
     $env:DEMO_TRADER = $null
     $env:DB_PASSWORD = $null
@@ -38,5 +40,3 @@ try {
     $env:DB_URL = $null
   }
 }
-
-

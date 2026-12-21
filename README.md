@@ -21,6 +21,10 @@
 
 参见 [详细环境](docs/development/ENVIRONMENT.md)、[协作指南](AGENTS.md)、[Phase 0 报告](docs/development/logs/2026-12-18-project-initialization.md)、[验收清单](docs/testing/TEST_REPORT.md)、[下一步](docs/development/TASKS.md)。
 
+## 本机快速登录
+
+使用项目默认启动脚本后，打开 [投顾登录](http://127.0.0.1:5173/login/advisor) 输入 tg 或 [交易员登录](http://127.0.0.1:5173/login/trader) 输入 jy，两者测试密码均为 123456。开发页自动填入，可直接点击登录系统。教学数据持久化，建议用两个标签页分别测试。简化账号限本机，勿将端口转发到公网。禁用方式见 [环境指南](docs/development/ENVIRONMENT.md)。
+
 ## Phase 1 演示
 
 启动后在本机单独打开 PowerShell 执行 `.\scripts\show-demo.ps1` 查看随机教学密码。请勿截图或提交密码。账户 advisor 为投顾，trader 为交易员。打开两个浏览器标签分别登录，切换到另一标签后点刷新。页面刷新会清除登录令牌。
@@ -39,3 +43,5 @@
 查看 [分工及分支操作](docs/development/COLLABORATION.md)、[模块索引](docs/architecture/MODULES.md) 和 [当前任务](docs/development/TASKS.md)。四条功能分支汇入 develop，main 保存稳定版本。各模块设计位于 docs/modules，阶段记录按模块存入 docs/development/logs。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:49:43 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
