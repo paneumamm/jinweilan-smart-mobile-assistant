@@ -30,3 +30,20 @@ A 负责统筹 P1-01 的规则评审，B、C、D 按模块参与。P0 保留历�
 A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登录、白皮书风格表格和制单范围确认已通过页面验证。
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
+
+## Phase 2 · 基础数据与交易单模块骨架
+
+负责人：成员 A（公共基础/订单/集成）；依赖 Phase 1 基线。状态仅反映本阶段交付物的实现与自测，阶段验收待负责人确认；不自动推进 Phase 3。
+
+|编号|模块|任务|优先级|当前负责人|依赖|状态|验收标准/证据|
+|---|---|---|---|---|---|---|---|
+|P2-01|公共基础|复核契约、精度/时间/错误码与枚举，补 PageResult|P0|成员 A|P1-01 评审中|DONE|DATABASE/DECISIONS/API_CONTRACT；错误处理/时间修正有测试|
+|P2-02|基金基础|扩展 fund、实现可重复教学目录与 FundQueryService|P0|成员 A（公共）|P2-01|DONE|FundQueryServiceTest 5 项、全新库 9 基金、dev 重启仍 9/9；归属待组内确认|
+|P2-03|交易单数据库|V3 扩展/回填/约束索引、V4 幂等索引、实体与 Mapper|P0|成员 A|P2-01|DONE|Flyway V1–V4 在隔离/开发库成功；V4 经并发复测|
+|P2-04|交易单创建|TradeOrderCommandService、校验、来源、事务回滚、幂等/并发|P0|成员 A|P2-02、P2-03|DONE|Service/Validation/Rollback/Concurrency/Api 测试；只写 PENDING|
+|P2-05|交易单查询|TradeOrderQueryService、ID/编号/筛选/分页/详情 VO|P0|成员 A|P2-03|DONE|QueryServiceTest 4 项、ApiTest；稳定排序与空/缺失处理|
+|P2-06|交易单页面|新列表、筛选分页、详情、空/加载/异常、保留既有入口|P1|成员 A|P2-05|DONE|npm build 成功；Chrome 最终 V4 隔离验收通过并留截图|
+|P2-07|兼容/测试/文档|Phase 1 适配、真实隔离测试、接口/开发日志/报告|P0|成员 A|P2-02..06|DONE|mvnw verify 35/35 通过；旧 WorkflowTest/HealthTest/AllocationTest 通过；文档带签名|
+|P2-08|阶段验收|负责人确认公共契约、基金归属、共享链路与文档|P0|负责人|P2-01..07|REVIEW|等待验收与 Phase 3 指令；本表不替代负责人签字|
+
+> 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00

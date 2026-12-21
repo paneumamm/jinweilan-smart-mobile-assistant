@@ -1,0 +1,11 @@
+DELETE FROM correction_record;
+DELETE FROM settlement;
+DELETE FROM operation_log;
+DELETE FROM trade_item;
+DELETE FROM trade_order;
+DELETE FROM rebalance_plan;
+DELETE FROM holding;
+DELETE FROM wealth_account;
+DELETE FROM portfolio_component;
+DELETE FROM portfolio;
+DELETE FROM fund;

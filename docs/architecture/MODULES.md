@@ -51,3 +51,20 @@ sequenceDiagram
 A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORATION.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:49:43 +08:00
+
+## Phase 2 公共基础与订单模块落地
+
+2026-12-21 实际实现与职责更新（历史分工表保留）：
+
+|目录/归属|实现与实际调用|
+|---|---|
+|`fund`（成员 A，公共基础数据）|Phase 1 未把基金查询落实到其他成员。新增 `fund/entity/Fund`、`mapper/FundMapper`、`service/FundQueryService`、`dto.FundQueryRequest`、`vo.FundVO` 与风险/有效/申赎状态枚举；提供按代码/ID、类型、批量、有效、净值日期和组合条件查询。沿用 `fund.code` 自然主键并扩展风险、净值、净值日期、申购/赎回/有效状态。供 A 创建校验及 B/C/D 查询，不接实时行情、不做因子计算。|
+|`order`（成员 A）|新增 `entity.{TradeOrder,TradeOrderItem}`、`mapper.{TradeOrderMapper,TradeOrderItemMapper,TradeOrderQueryMapper}`、`dto/vo/enums`、`service.{TradeOrderCommandService,TradeOrderQueryService,TradeOrderWriter}` 与 `controller.TradeOrderController`。创建只写待处理申请；查询供列表/详情和后续 D 交割关联。`Orders` 保留旧签名作为 Phase 1 适配层，`Plans` 与 `Allocation` 算法仍归 B/C 共用，A 未重复实现调仓算法。|
+|`settlement`（成员 D 主责，A 协调）|既有 `Decisions` 仍负责锁单、模拟执行、写交割与入账；仅增加同一事务内同步 `trade_item.item_status`，未改变网关和持仓职责。请 D 在合并验收时复核共享链路。|
+|`correction`（成员 D 主责，A 协调）|既有 `Corrections` 保留校验与 `correction_record` 写入；制单改调用 `Orders.createCorrection(account, settlementId, leg, actor)`，使新增来源/幂等字段可追溯，不改变同类替换规则。|
+|`audit`（公共）|既有 `Audit.log` 继续追加操作记录；Phase 2 创建在主表/明细同一事务写 `CREATE`，状态操作仍由既有 `Orders.finish`/`Decisions` 写入。|
+|前端共享入口|`/trade-order` 改为 `views/trade-order/TradeOrderList.vue`、详情为 `TradeOrderDetail.vue`，仅此路由从通用 `Trading.vue` 分流；交易员既有下单/驳回保留。其他四路由、组合概览、登录和布局不变。|
+
+跨模块调用遵循 Java Service / DTO，不直接访问其他模块 Mapper。新代码不要求其他模块同时迁移到 MyBatis-Plus；完整证据与遗留见 [Phase 2 独立日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
+
+> 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00

@@ -21,3 +21,37 @@ POST /api/orders/{id}/decision，传 scenario 或 rejection。依赖 trade_order
 P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [验收记录](../testing/TEST_REPORT.md)
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:49:28 +08:00
+
+## Phase 2：基础数据、创建/查询服务与交易单页面
+
+2026-12-21 在既有交易单模块完成 Phase 2 基础建设。历史流程与验证记录保留；本阶段不提前扩展状态机、模拟网关或交割逻辑，只把 B/C/D 依赖的公共契约落地并保持 Phase 1 兼容。
+
+### 领域模型与口径
+
+- 主表 `trade_order`（实体 `TradeOrder`）：除保留既有 `kind/plan_id/status/rejection/created_at`，新增 `orderNo`、`sourceType`、`sourceId`、`accountId`、`portfolioId`、`totalAmount`、`createdBy`、`remark`、`createdAt/updatedAt`、`idempotencyKey/Hash`。`status`：`PENDING/SUCCESS/PARTIAL/FAIL/REJECTED`；来源：`OPEN/PORTFOLIO_REBALANCE/ACCOUNT_REBALANCE/CORRECTION`。`orderNo` 唯一，`sourceId` 非全局唯一（同一计划/来源可跨账户）。
+- 明细实际表 `trade_item`（实体 `TradeOrderItem`）：目标基金 `targetCode/fundCode`、可选来源基金 `sourceCode`、方向 `SUBSCRIBE`（现金申购，无来源）/`CONVERT`（基金转换，来源必有且不同）、申请金额 `amount/tradeAmount`、创建时参考净值 `referenceNetValue`、参考份额估算 `tradeQuantity`、`itemStatus`。`CONVERT` 是 Phase 1 的等额转换腿，一份明细只计一次金额；不支持独立赎回或按份额发起。参考份额 = 申请金额 ÷ 目标基金参考净值，HALF_UP 保留 4 位，仅教学参考。
+- 金额 `BigDecimal`/`DECIMAL(20,2)`，净值 `DECIMAL(12,4)`，参考份额 `DECIMAL(20,4)`，权重 `DECIMAL(12,10)`；禁止 float/double 精确计算。主表 `totalAmount = Σ items.tradeAmount`。详细列/约束见 [DATABASE.md](../architecture/DATABASE.md)。
+
+### 服务、数据访问与依赖
+
+- 基金基础数据归 A 的公共只读服务 `fund.service.FundQueryService`（MyBatis-Plus `FundMapper`）：`getByCode/listByCodes/listByType/listActive/listByNetValueDate/query/isActive/canSubscribe/canRedeem`。A 创建校验用批量查询，B/C 可查类型/净值/申赎状态，D 可复用同类基金查询；不跨模块访问 Mapper，不接实时行情，不做因子。数据初始化只在 dev 教学环境可重复 upsert。
+- 创建公共服务 `order.service.TradeOrderCommandService.createOrder(CreateTradeOrderRequest)`，实现 `TradeOrderCommandServiceImpl` + `TradeOrderWriter` + `TradeOrderMapper`/`TradeOrderItemMapper`。请求含来源、来源 ID、账户、可选组合、备注、幂等键、操作人、1–200 条明细；`createdBy` HTTP 以 Principal 覆盖。输出 `TradeOrderCreatedResult`。
+- 创建事务先锁账户行，再检查幂等、来源、基金（存在/有效/可申赎/来源与目标不同）、同账户 PENDING 冲突，写主表、明细、CREATE 操作记录；全流程单事务，任一明细写失败整体回滚。`READ_COMMITTED` + `(account_id, idempotency_key)` 唯一索引解决同键跨账户并发死锁；同账户哈希比对相同返回原结果 `duplicate=true`，不同内容 409。同一计划多账户可用同键各建一单；同账户有待处理单时拒绝重叠制单。创建只到 `PENDING`，不执行、不写交割、不改持仓、不标成功。
+- 查询公共服务 `order.service.TradeOrderQueryService`（`TradeOrderQueryMapper` + XML）：ID、编号、来源类型/来源 ID、账户、组合、状态、创建时间闭区间分页；默认 20 最大 100，`created_at DESC,id DESC`；详情含按 id 升序的逐笔基金/方向/金额/参考净值/估算份额/状态。VO 与 DTO 位于 `order/dto`、`order/vo`，不直接暴露实体。
+- 来源校验：计划来源 `sourceId` 必须为存在的 `rebalance_plan.id` 且 scope/subject 与账户匹配并写 `planId`；差错来源须为失败 settlement 且未关联重发；OPEN 为外部引用。通用 `POST /api/orders` 只允许 advisor 且禁止直接创建 CORRECTION，差错由 D 的 `Corrections` 调用 `Orders.createCorrection` 写 `correction_record`。
+- 既有 `order.Orders` 保留 `create(...)` 签名作为 Phase 1 适配层，内部复用新实体/Mapper；`Corrections` 改调 `createCorrection`，`Decisions`/`Orders.finish` 同步 `itemStatus`。不改 B/C 的 `Plans`/`Allocation`，不改 D 网关、交割或记账算法。`audit.Audit` 继续写操作记录；新代码仍只访问本模块 Mapper 或公共 Service。
+
+### 页面与 API
+
+- `/trade-order`：`frontend/src/views/trade-order/TradeOrderList.vue` + `api/tradeOrder.ts`，真实 `GET /api/orders`。列：交易单编号、来源、财富账户（含名称）、组合、申请总金额、状态、创建时间、操作。筛选：编号片段、来源、账户（来自真实 workspace 账户列表）、状态、创建时间起止（浏览器 datetime-local → ISO Instant），查询/重置；加载、错误 alert、空状态、中文真分页。投顾只读；交易员既有“一键下单/驳回”及模拟结果选择保留并标注沿用 Phase 1，不当作 Phase 2 新状态机成果。
+- `/trade-order/:id(\\d+)`：`TradeOrderDetail.vue`，真实 `GET /api/orders/{id}`。展示编号/状态/总金额、来源/来源标识、交易类型、账户/组合、操作人/时间/备注、逐笔方向/转出转入基金与类型/申请金额/参考净值及日期/参考份额估算/明细状态；既有 `workspace.logs` 只读展示并标注 Phase 4 继续统一完善。
+- 路由仅在 `/trade-order` 分流到新组件，其余四路由继续 `Trading.vue`；`App.vue` 详情归并到交易单标签。
+- HTTP：`POST /api/orders`（advisor）返回创建结果；`GET /api/orders`（两角色）分页；`GET /api/orders/{id}`（两角色）详情。完整参数、响应字段、错误码、Java 签名与示例见 [API_CONTRACT.md](../api/API_CONTRACT.md)。策略：Controller 只校验协议与转发，Service 负责事务/状态/幂等，业务异常统一 `ApiResponse`。
+
+### 当前进展与验收
+
+- Phase 2 实现与验证已完成：后端 `mvnw.cmd verify` 35 项通过（旧 9 + 新 26），前端 `npm.cmd run build` 通过；真实隔离 MySQL 全新空库迁移 V1–V4 成功，开发库备份后增量升级至 V4 且交易表保持 0；无头 Chrome 走通投顾登录→空列表→真实 HTTP 创建 4 张不同来源单→分页/全部筛选/时间范围/空/错误/重置→多明细详情→返回→交易员视图保留操作入口。
+- 证据、实际命令、问题修复（并发索引死锁）、截图（本机忽略目录）与未验证边界详见 [Phase 2 开发日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md) 和 [测试报告](../testing/TEST_REPORT.md)。
+- 遗留：I01–I05 规则仍待确认；独立赎回/份额发起/净值成交/费用等不在本阶段；纯新增 HTTP 创建无 CORRECTION；旧单回填无真实旧样本；I06 Flyway 警告、I09 workspace 全量/内存令牌、I10 份额估值仍延续。Phase 3 建议 B/C 优先调用公共 Command Service，D 评审差错创建统一到服务内部校验；状态机/下单驳回扩展留 Phase 4。
+
+> 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00

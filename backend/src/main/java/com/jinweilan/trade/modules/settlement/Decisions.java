@@ -47,6 +47,7 @@ public class Decisions {
             db.update("""
                 INSERT INTO settlement(execution_id,item_id,outcome,executed,reason) VALUES (?,?,?,?,?)
                 """,execution.executionId(),execution.itemId(),outcome,execution.amount(),execution.reason());
+            db.update("UPDATE trade_item SET item_status=? WHERE id=?",outcome,execution.itemId());
             if (execution.success()) {
                 require(leg.amount().compareTo(execution.amount())==0,"执行金额不符");
                 positions.transfer(account,leg);

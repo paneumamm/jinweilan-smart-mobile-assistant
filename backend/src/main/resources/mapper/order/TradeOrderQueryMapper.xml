@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jinweilan.trade.modules.order.mapper.TradeOrderQueryMapper">
+
+    <resultMap id="orderListMap" type="com.jinweilan.trade.modules.order.vo.TradeOrderListVO">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="accountId" column="account_id"/>
+        <result property="accountName" column="account_name"/>
+        <result property="portfolioId" column="portfolio_id"/>
+        <result property="portfolioName" column="portfolio_name"/>
+        <result property="kind" column="kind"/>
+        <result property="status" column="status"/>
+        <result property="totalAmount" column="total_amount"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="remark" column="remark"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="orderDetailMap" type="com.jinweilan.trade.modules.order.vo.TradeOrderDetailVO" extends="orderListMap"/>
+
+    <resultMap id="itemMap" type="com.jinweilan.trade.modules.order.vo.TradeOrderItemVO">
+        <id property="id" column="id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="sourceFundCode" column="source_fund_code"/>
+        <result property="sourceFundName" column="source_fund_name"/>
+        <result property="fundCode" column="fund_code"/>
+        <result property="fundName" column="fund_name"/>
+        <result property="fundCategory" column="fund_category"/>
+        <result property="tradeDirection" column="trade_direction"/>
+        <result property="tradeAmount" column="trade_amount"/>
+        <result property="tradeQuantity" column="trade_quantity"/>
+        <result property="referenceNetValue" column="reference_net_value"/>
+        <result property="netValueDate" column="net_value_date"/>
+        <result property="status" column="item_status"/>
+    </resultMap>
+
+    <sql id="orderColumns">
+        o.id, o.order_no, o.source_type, o.source_id, o.account_id, a.name AS account_name,
+        o.portfolio_id, p.name AS portfolio_name, o.kind, o.status, o.total_amount,
+        o.created_by, o.remark, o.created_at, o.updated_at
+    </sql>
+
+    <sql id="orderFilters">
+        <if test="q.orderNo != null and q.orderNo.trim() != ''">
+            AND o.order_no LIKE CONCAT('%', #{q.orderNo}, '%')
+        </if>
+        <if test="q.sourceType != null">
+            AND o.source_type = #{q.sourceType}
+        </if>
+        <if test="q.sourceId != null and q.sourceId.trim() != ''">
+            AND o.source_id = #{q.sourceId}
+        </if>
+        <if test="q.accountId != null">
+            AND o.account_id = #{q.accountId}
+        </if>
+        <if test="q.portfolioId != null">
+            AND o.portfolio_id = #{q.portfolioId}
+        </if>
+        <if test="q.status != null">
+            AND o.status = #{q.status}
+        </if>
+        <if test="q.createdFrom != null">
+            AND o.created_at &gt;= #{q.createdFrom}
+        </if>
+        <if test="q.createdTo != null">
+            AND o.created_at &lt;= #{q.createdTo}
+        </if>
+    </sql>
+
+    <select id="selectPage" parameterType="map" resultMap="orderListMap">
+        SELECT <include refid="orderColumns"/>
+        FROM trade_order o
+        JOIN wealth_account a ON a.id = o.account_id
+        LEFT JOIN portfolio p ON p.id = o.portfolio_id
+        <where>
+            <include refid="orderFilters"/>
+        </where>
+        ORDER BY o.created_at DESC, o.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="count" parameterType="map" resultType="long">
+        SELECT COUNT(*)
+        FROM trade_order o
+        JOIN wealth_account a ON a.id = o.account_id
+        <where>
+            <include refid="orderFilters"/>
+        </where>
+    </select>
+
+    <select id="selectDetailById" resultMap="orderDetailMap">
+        SELECT <include refid="orderColumns"/>
+        FROM trade_order o
+        JOIN wealth_account a ON a.id = o.account_id
+        LEFT JOIN portfolio p ON p.id = o.portfolio_id
+        WHERE o.id = #{id}
+    </select>
+
+    <select id="selectDetailByNo" resultMap="orderDetailMap">
+        SELECT <include refid="orderColumns"/>
+        FROM trade_order o
+        JOIN wealth_account a ON a.id = o.account_id
+        LEFT JOIN portfolio p ON p.id = o.portfolio_id
+        WHERE o.order_no = #{orderNo}
+    </select>
+
+    <select id="selectItems" resultMap="itemMap">
+        SELECT i.id, i.order_id, i.source_code AS source_fund_code, sf.name AS source_fund_name,
+               i.target_code AS fund_code, f.name AS fund_name, f.category AS fund_category,
+               i.trade_direction, i.amount AS trade_amount, i.trade_quantity,
+               i.reference_net_value, f.net_value_date, i.item_status
+        FROM trade_item i
+        JOIN fund f ON f.code = i.target_code
+        LEFT JOIN fund sf ON sf.code = i.source_code
+        WHERE i.order_id = #{orderId}
+        ORDER BY i.id
+    </select>
+
+</mapper>
