@@ -27,3 +27,9 @@ Phase 1 教学版已完成开发验证，需求规则待小组评审。当前本
 完成双角色登录、组合环图、账户明细、交易与交割表格、差错重发入口、制单范围确认。保留成员 B 的四类筛选。见 [界面调整记录](logs/infrastructure/2026-12-21-console.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
+
+## 2026-12-21 账户调仓 Phase 2
+
+成员 C 完成基础数据与查询服务（Funds、Accounts、Positions）、AccountQueries 只读门面及 AccountRebalances 单户制单骨架；`scope=ACCOUNT` 经 TradeController 进入骨架后继续复用 Plans/Allocation。后端编译与非数据库测试通过，前端类型检查与构建通过。新增隔离库用例因本机未配置 TEST_DB_URL 跳过，待复测；账户调仓状态 REVIEW。见 [Phase 2 日志](logs/account-rebalance/2026-12-21-phase2.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
