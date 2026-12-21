@@ -1,27 +1,57 @@
 <script setup lang="ts">
-import { Grid, User, Histogram } from '@element-plus/icons-vue'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Fold, Grid, SwitchButton, UserFilled } from '@element-plus/icons-vue'
 import { session } from './api/trade'
 import { entries } from './router'
+
+const route = useRoute()
+const router = useRouter()
+const compact = ref(false)
+const tabs = ref<string[]>([])
+watch(() => route.path, path => {
+  if (entries.some(e=>e.path===path) && !tabs.value.includes(path)) tabs.value.push(path)
+},{immediate:true})
+watch(session, user=>{
+  if (!user) {
+    tabs.value=[]
+    router.replace('/login')
+  }
+})
+function close(path:string) {
+  tabs.value=tabs.value.filter(t=>t!==path)
+  if (route.path===path) router.push(tabs.value.at(-1) || '/')
+}
 </script>
-
 <template>
-  <aside>
-    <strong><Histogram />金微蓝</strong>
-    <nav>
-      <RouterLink to="/"><Grid />工作台</RouterLink>
-      <small>交易管理</small>
-      <RouterLink v-for="item in entries" :key="item.path" :to="item.path">
-        <component :is="item.icon" />{{ item.title }}
-      </RouterLink>
-    </nav>
-    <small>PHASE 1　/　教学模拟</small>
-  </aside>
-  <main>
-    <header>交易管理子系统　 /　 {{ $route.meta.title }}
-      <div v-if="session">{{ session.role === 'advisor' ? '投顾' : '交易员' }}　<button @click="session=null; $router.push('/login')">退出登录</button></div>
-      <RouterLink v-else to="/login"><User />登录</RouterLink>
-    </header>
-    <article><RouterView /></article>
-  </main>
+  <RouterView v-if="route.path.startsWith('/login')" />
+  <div v-else-if="session" class="shell" :class="{compact}">
+    <aside>
+      <RouterLink class="brand" to="/"><i class="mark"></i><b>金微蓝</b></RouterLink>
+      <nav>
+        <RouterLink to="/" title="工作台"><Grid/><span>工作台</span></RouterLink>
+        <small>交易管理</small>
+        <RouterLink v-for="item in entries" :key="item.path" :to="item.path" :title="item.title">
+          <component :is="item.icon"/><span>{{ item.title }}</span>
+        </RouterLink>
+      </nav>
+    </aside>
+    <main>
+      <header>
+        <button aria-label="展开或收起菜单" @click="compact=!compact"><Fold/></button>
+        <span class="crumb">首页　/　交易管理　/　</span>{{ route.meta.title }}
+        <em>教学模拟</em>
+        <UserFilled/>{{ session.role==='advisor'?'投顾':'交易员' }}
+        <button class="logout" @click="session=null"><SwitchButton/>退出</button>
+      </header>
+      <div class="tabs">
+        <RouterLink to="/">首页</RouterLink>
+        <span v-for="tab in tabs" :key="tab" :class="{current:route.path===tab}">
+          <RouterLink :to="tab">{{ entries.find(e=>e.path===tab)?.title }}</RouterLink>
+          <button aria-label="关闭标签" @click="close(tab)">×</button>
+        </span>
+      </div>
+      <article><RouterView/></article>
+    </main>
+  </div>
 </template>
-

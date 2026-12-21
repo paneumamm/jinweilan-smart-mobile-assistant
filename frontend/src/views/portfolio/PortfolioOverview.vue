@@ -36,187 +36,41 @@ const percent = (value: number) => value.toLocaleString('zh-CN', {
   style: 'percent',
   maximumFractionDigits: 6,
 })
-</script>
 
+const colors=['#ff932c','#ffda32','#b7dc42','#37c6b1','#5595ed','#ac8ce8']
+const gradient=computed(()=>{
+  let end=0
+  const spans=targets.value.map((t,i)=>{
+    const start=end
+    end+=t.weight*100
+    return colors[i%colors.length]+' '+start+'% '+end+'%'
+  })
+  return 'conic-gradient('+spans.join(',')+')'
+})
+</script>
 <template>
-  <div class="portfolio-overview">
-    <section class="configuration" aria-labelledby="target-heading">
-      <h2 id="target-heading">标准组合配置</h2>
-      <div v-if="targets.length" class="target-grid">
-        <div v-for="target in targets" :key="target.code" class="target">
-          <div class="target-label">
-            <span>{{ target.name }}</span>
-            <span class="weight">{{ percent(target.weight) }}</span>
-          </div>
-          <div class="fund-code">{{ target.code }}</div>
-          <div class="weight-track" aria-hidden="true">
-            <span :style="{ width: percent(target.weight) }"/>
+  <div class="overview">
+    <div class="allocation">
+      <h2>标准组合配置</h2>
+      <div v-if="targets.length" class="chart">
+        <div class="ring" :style="{background:gradient}"><b>{{targets.length}} 只</b></div>
+        <div>
+          <div v-for="(t,i) of targets" :key="t.code" class="legend">
+            <i :style="{background:colors[i%colors.length]}"></i>{{t.name}} <small>{{t.code}}</small><b>{{percent(t.weight)}}</b>
           </div>
         </div>
       </div>
-      <p v-else class="empty-target">当前组合暂无账户快照，暂无法展示目标权重。</p>
-    </section>
-
-    <div class="account-heading">
-      <h2>财富账户</h2>
-      <span>按状态筛选</span>
+      <p v-else>当前组合暂无账户快照，暂无法展示目标权重。</p>
     </div>
-    <div class="status-grid" role="group" aria-label="账户状态筛选">
-      <button
-        v-for="metric in counts"
-        :key="metric.key"
-        type="button"
-        class="status-card"
-        :class="['status-' + metric.key, { active: modelValue === metric.key }]"
-        :aria-pressed="modelValue === metric.key"
-        @click="emit('update:modelValue', metric.key)"
-      >
-        <span class="status-label">{{ metric.label }}</span>
-        <strong>{{ metric.count }}<span> 户</span></strong>
-      </button>
+    <div class="distribution">
+      <h2>财富账户分布</h2>
+      <div class="metrics">
+        <button v-for="m in counts" :key="m.key" :aria-pressed="modelValue===m.key"
+          class="status-card" @click="emit('update:modelValue',m.key)">
+          {{m.label}}<strong>{{m.count}} <small>户</small></strong>
+        </button>
+      </div>
+      <small>点选状态筛选列表，制单范围仍为组合中全部符合条件的账户。</small>
     </div>
   </div>
 </template>
-
-<style scoped>
-.portfolio-overview {
-  margin: 22px 0 16px;
-}
-
-.configuration {
-  padding: 24px;
-  line-height: 1.6;
-}
-
-.configuration h2,
-.account-heading h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.target-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-
-.target {
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid #dfe7f1;
-  border-radius: 8px;
-  background: #f8fafc;
-}
-
-.target-label {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.weight {
-  color: #245fc6;
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fund-code {
-  margin: 2px 0 10px;
-  color: #60748e;
-  font-size: 12px;
-}
-
-.weight-track {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: #e3eaf3;
-}
-
-.weight-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #3477d7;
-}
-
-.empty-target {
-  margin: 12px 0 0;
-}
-
-.account-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 25px 0 12px;
-}
-
-.account-heading span {
-  color: #60748e;
-  font-size: 13px;
-}
-
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.status-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 17px 20px;
-  border: 1px solid #dfe7f1;
-  border-radius: 9px;
-  background: #fff;
-  color: #243b5c;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 150ms, background-color 150ms;
-}
-
-.status-card:hover,
-.status-card:focus-visible {
-  border-color: #3477d7;
-  outline-color: #3477d7;
-}
-
-.status-card.active {
-  border-color: #3477d7;
-  background: #eff6ff;
-  box-shadow: inset 0 0 0 1px #3477d7;
-}
-
-.status-label {
-  color: #566880;
-  font-size: 13px;
-}
-
-.status-card strong {
-  font-size: 29px;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.status-card strong span {
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.status-adjust strong { color: #a45b00 }
-.status-balanced strong { color: #087c70 }
-.status-excluded strong { color: #60748e }
-
-@media (max-width: 700px) {
-  .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .status-card { padding: 14px }
-}
-</style>

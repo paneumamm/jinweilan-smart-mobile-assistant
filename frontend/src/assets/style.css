@@ -1,52 +1,114 @@
-* { box-sizing: border-box }
-body { margin: 0; background: #f3f6fa; color: #152b49; font: 14px/1.65 "Microsoft YaHei", sans-serif }
-a { color: #2262ca; display: flex; align-items: center; gap: 12px; text-decoration: none }
-svg { width: 19px; flex: none }
-aside { position: fixed; inset: 0 auto 0 0; width: 222px; background: #102541; color: white; display: flex; flex-direction: column; padding: 22px 16px; overflow: auto }
-aside strong { display: flex; align-items: center; font-size: 23px; gap: 10px; padding-left: 14px; letter-spacing: 2px; margin-bottom: 36px }
-aside strong svg { width: 29px; color: #5acdd5 }
-aside a { color: #cedbec; padding: 12px 16px; margin-bottom: 5px; border-radius: 7px }
-aside a:hover { background: #233d60 }
-aside .router-link-active { background: #245fc6; color: white }
-aside small { display: block; color: #99acc5; padding: 24px 16px 10px; letter-spacing: 1px }
-nav { flex: 1 }
-main { margin-left: 222px }
-header, .health { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap }
-header { padding: 18px 4%; background: white; border-bottom: 1px solid #dee6ef; color: #566880 }
-article { margin: 36px auto; width: 92%; max-width: 1150px }
-h1 { margin: 0; font-size: 27px }
-h2 { margin: 30px 0 14px; font-size: 18px }
-p, .list span { color: #60748e; margin: 6px 0 24px }
-section { background: white; border: 1px solid #dfe7f1; border-radius: 12px; padding: 26px 32px }
-.health { color: #62748b; background: linear-gradient(105deg, #fff, #edf6ff) }
-b { display: block; font-size: 21px; color: #243b5c; margin-top: 5px }
-.ok { color: #087c70 }
-.ok::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0aa997; margin: 0 9px 4px 0 }
-.list { padding: 0; overflow: hidden }
-.list a { display: grid; grid-template-columns: 36px 120px 1fr auto 24px; padding: 20px 26px }
-.list a + a { border-top: 1px solid #edf1f6 }
-.list a:hover { background: #f7fbff }
-.list strong { color: #18385b; font-size: 16px }
-.list span { margin: 0 }
-section small { color: #60718a; background: #eff3f8; padding: 3px 10px; border-radius: 5px }
-.login { max-width: 410px; margin: 10vh auto; display: grid; gap: 16px }
-@media(max-width: 900px) {
-  aside { position: static; width: auto; padding: 12px }
-  aside strong { margin: 0 }
-  nav { display: flex; overflow: auto; white-space: nowrap }
-  aside small, nav svg { display: none }
-  main { margin: 0 }
-  .list a { grid-template-columns: 26px 1fr auto; padding: 16px }
-  .list span { grid-area: 2 / 2 / 3 / 4 }
-  .list svg:last-child { display: none }
+*{box-sizing:border-box}
+:root{--green:#16ad86;--blue:#1984e8;--line:#e2e9f0;--el-color-primary:#1984e8;--el-border-radius-base:3px}
+body{margin:0;font:14px/1.65 "Microsoft YaHei",sans-serif;color:#304057;background:#f3f6f9}
+button,input,select{font:inherit}
+a,button,summary{color:var(--blue);text-decoration:none;cursor:pointer}
+button{background:none;border:0;padding:3px 6px}
+button:disabled{opacity:.45;cursor:not-allowed}
+svg{width:18px;vertical-align:middle}
+h1,h2,p{margin:0}
+small,.muted,footer{color:#75849a;font-size:13px}
+[role=alert]:not(.el-alert),.reason{color:#cf4c3c;white-space:normal;overflow-wrap:anywhere}
+.brand{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:bold;color:#183453;letter-spacing:1px}
+.mark{width:32px;height:32px;display:inline-block;background:linear-gradient(135deg,#00c69e,#0877c1);clip-path:polygon(0 65%,100% 0,100% 26%,0 91%,0 65%,0 42%,60% 3%,60% 24%,0 63%,100% 39%,100% 60%,40% 100%,40% 78%,100% 39%)}
+.login-page{min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;background:white}
+.login-page .brand{padding:24px 7%}
+.brand span{font-size:16px;border-left:1px solid #ccd7dd;padding-left:16px;margin-left:6px;font-weight:400}
+.login-body{display:flex;align-items:center;justify-content:space-evenly;gap:4%;padding:55px 6%;background:radial-gradient(ellipse at 24% 106%,#007f93,transparent 64%),linear-gradient(110deg,#102f58,#105785);min-height:65vh}
+.art{width:min(48%,600px);color:white}
+.art small{color:#7ce1d3;letter-spacing:3px}
+.art h1{font-size:clamp(32px,4vw,60px);letter-spacing:5px;margin:12px 0}
+.art p{color:#daedf6;font-size:16px;letter-spacing:1px}
+.art svg{width:100%;margin:34px 0 -38px}
+.login{background:white;width:394px;max-width:100%;display:grid;gap:19px;padding:34px 38px;border-radius:7px;box-shadow:0 18px 48px #04193940}
+.login h2{font-size:23px}
+.roles{display:flex;border-bottom:1px solid var(--line)}
+.roles a{flex:1;text-align:center;padding:8px;color:#60718a;font-size:16px}
+.roles .router-link-active{color:#00856d;border-bottom:3px solid var(--green);font-weight:bold}
+.login .el-input{height:43px;margin-top:7px}
+.login .el-button{height:44px;font-size:16px}
+.login small,footer{text-align:center}
+footer{padding:26px 10px}
+.shell{--side:190px}
+aside{position:fixed;width:var(--side);inset:0 auto 0 0;background:white;border-right:1px solid var(--line);overflow:auto}
+aside .brand{height:66px;padding-left:23px;border-bottom:1px solid var(--line)}
+nav{padding-top:14px}
+nav a,nav small{display:flex;align-items:center;gap:13px;padding:13px 22px;color:#44546d;border-left:3px solid transparent;white-space:nowrap}
+nav small{color:#95a2b4;padding-top:26px}
+nav a:hover,nav .router-link-active{color:#00876b;background:#eaf9f4;border-left-color:var(--green)}
+main{margin-left:var(--side)}
+header,.tabs,.tabs span,.bar,.entry,.tools,.tools label,.logout{display:flex;align-items:center}
+header,.tabs{background:white;border-bottom:1px solid var(--line);padding:0 20px;gap:9px;white-space:nowrap}
+header{height:52px;font-size:13px}
+header button,.crumb{color:#677a91}
+header em,.tag{color:#07876c;background:#e4f8ef;font:12px/1.6 "Microsoft YaHei";font-style:normal;padding:3px 8px;border-radius:2px}
+header em{margin:0 12px 0 auto}
+.logout{gap:5px;margin-left:10px}
+.tabs{height:41px;overflow:auto;gap:5px}
+.tabs>*,.tabs span{border:1px solid #dce5ec;padding:0 10px;color:#566780;font-size:13px;line-height:25px}
+.tabs .current,.tabs>.router-link-active{background:#28b989;border-color:#28b989;color:white}
+.tabs span>*{color:inherit;padding:0}
+.tabs button{margin-left:11px}
+article{background:white;margin:14px;padding:0 22px 30px;min-height:calc(100vh - 122px)}
+h2{font-size:16px;font-weight:600;color:#243b55;display:flex;align-items:center;gap:9px;margin:20px 0 14px}
+h2:before{content:"";width:3px;height:16px;background:var(--green)}
+.bar{gap:18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.bar button{margin-left:auto}
+.tools{gap:18px;flex-wrap:wrap;margin:16px 0}
+.tools label{gap:10px}
+select,input[type=date]{height:33px;border:1px solid #d6dfe7;border-radius:3px;color:#384a60;background:white;padding:0 12px}
+.tools .el-button{margin-left:auto}
+.overview{display:grid;grid-template-columns:46% 54%;border-block:1px solid var(--line);padding-bottom:18px}
+.chart,.legend,.metrics{display:flex;align-items:center}
+.chart{gap:8%;justify-content:center;padding:8px}
+.ring{width:126px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring b{background:white;border-radius:50%;width:66%;aspect-ratio:1;display:grid;place-items:center}
+.legend{gap:9px;line-height:2.6;white-space:nowrap}
+.legend i{width:9px;height:9px;border-radius:2px}
+.legend b{margin-left:auto;padding-left:12px}
+.metrics{margin:22px 0;border:1px solid var(--line)}
+.metrics>*{flex:1;text-align:center;padding:13px 5px;color:#506176}
+.metrics>*+*{border-left:1px solid var(--line)}
+.metrics strong{display:block;font-weight:500;font-size:24px;color:#213b57}
+.metrics>*:hover,.status-card[aria-pressed=true]{background:#eef8ff;box-shadow:inset 0 -2px var(--blue);color:var(--blue)}
+.status-card[aria-pressed=true] strong{color:var(--blue)}
+.scroll{overflow:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:10px 14px;text-align:left;line-height:1.9}
+th{background:#f5f8fb;font-weight:500;color:#4a5c74}
+tbody tr:hover{background:#e6f4ff}
+.neutral{background:#f0f3f6;color:#697a8f}
+.empty{padding:64px 0;text-align:center;color:#76879d;border:1px solid var(--line);border-top:none}
+.entry{padding:18px;border-bottom:1px solid var(--line);gap:20px}
+.entry b{color:#263b58;width:100px}
+.entry span{color:#64768c}
+.entry u{margin-left:auto;text-decoration:none}
+.entry:hover{background:#f3f9ff}
+article>.muted{margin-top:28px}
+.compact{--side:65px}
+.compact aside :is(span,b,small){display:none}
+.compact aside .brand{padding-left:16px}
+@media(max-width:1080px){
+.overview{grid-template-columns:1fr}
+.chart{justify-content:flex-start}
 }
-.login { background: white; padding: 32px; border-radius: 12px }
-.tools, .legs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0 }
-.tools label { display: flex; align-items: center; gap: 10px }
-.tools select, header button { background: white; color: #245287; border: 1px solid #cadaec; border-radius: 6px; padding: 8px; cursor: pointer }
-.trading section { margin: 15px 0; line-height: 2 }
-.trading h3 { margin: 0 0 8px }
-.legs { background: #eff6ff; color: #185c99; padding: 10px 16px; border-radius: 6px; font-variant-numeric: tabular-nums }
-.legs span + span { border-left: 1px solid #c4d6eb; padding-left: 12px }
-summary { cursor: pointer; color: #56718f; margin-top: 10px }
-[role=alert]:not(.el-alert) { color: #b12731 }
+@media(max-width:780px){
+.shell{--side:0px}
+aside{position:static;width:100%}
+aside .brand,nav small,header>button:first-child,.crumb,.entry span,.art{display:none}
+nav{display:flex;overflow:auto;padding:0}
+nav a{padding:12px;border:0}
+nav svg{display:none}
+header,.tabs{padding:0 10px}
+article{margin:6px;padding:0 10px 20px}
+.login-page .brand{padding:20px;font-size:19px}
+.brand span{font-size:13px}
+.login{padding:26px 22px}
+.chart{gap:14px;flex-wrap:wrap}
+.ring{width:95px}
+.metrics{display:grid;grid-template-columns:1fr 1fr}
+.tools{gap:9px}
+.tools .el-button{margin-left:0}
+.logout{margin:0}
+header em{margin-right:0}
+}
