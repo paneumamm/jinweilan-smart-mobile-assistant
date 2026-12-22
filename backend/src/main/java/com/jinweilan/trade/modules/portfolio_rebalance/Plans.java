@@ -1,49 +1,62 @@
 package com.jinweilan.trade.modules.portfolio_rebalance;
 
 import com.jinweilan.trade.modules.account.Accounts;
-import com.jinweilan.trade.modules.order.Orders;
+import com.jinweilan.trade.modules.order.dto.CreatePlanOrdersRequest;
+import com.jinweilan.trade.modules.order.dto.CreateTradeOrderItemRequest;
+import com.jinweilan.trade.modules.order.dto.PlanAccountOrderRequest;
+import com.jinweilan.trade.modules.order.enums.OrderKind;
+import com.jinweilan.trade.modules.order.enums.PlanScope;
+import com.jinweilan.trade.modules.order.enums.TradeDirection;
+import com.jinweilan.trade.modules.order.service.TradeOrderCommandService;
 import com.jinweilan.trade.modules.portfolio.Portfolios;
-import java.util.*;
-import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import static com.jinweilan.trade.common.Conflict.require;
+import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * B/C 共用的调仓计划入口。本类只负责原有的账户锁定、标准组合匹配与 Allocation 选户/明细计算；
+ * 计划/范围/订单主表/明细/日志统一委托订单模块 TradeOrderCommandService.createPlanOrders 原子落库。
+ */
 @Service
 public class Plans {
     private final Accounts accounts;
     private final Portfolios portfolios;
-    private final Orders orders;
-    private final JdbcTemplate db;
+    private final TradeOrderCommandService commands;
 
-    public Plans(Accounts accounts, Portfolios portfolios, Orders orders, JdbcTemplate db) {
-        this.accounts=accounts;
-        this.portfolios=portfolios;
-        this.orders=orders;
-        this.db=db;
+    public Plans(Accounts accounts, Portfolios portfolios, TradeOrderCommandService commands) {
+        this.accounts = accounts;
+        this.portfolios = portfolios;
+        this.commands = commands;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<Long> create(String scope, int subject, UUID key, String actor) {
-        var ids = accounts.lock(scope,subject);
-        String plan=key.toString();
-        var existing=db.queryForList("""
-                SELECT o.id FROM trade_order o JOIN rebalance_plan p ON p.id=o.plan_id
-                WHERE p.id=? AND p.scope=? AND p.subject_id=? AND p.advisor=? ORDER BY o.id
-                """,Long.class,plan,scope,subject,actor);
-        if (!existing.isEmpty()) return existing;
-        db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?,?,?,?)",
-                plan,scope,subject,actor);
-        List<Long> result = new ArrayList<>();
-        for (int account:ids) {
-            var snapshot=portfolios.snapshot(account);
-            if ("PORTFOLIO".equals(scope) && !snapshot.matches()) continue;
-            var legs=snapshot.trades();
-            if (!legs.isEmpty()) {
-                result.add(orders.create(account,plan,snapshot.holdings().isEmpty()?"OPEN":"REBALANCE",legs,actor));
-            }
+        PlanScope planScope;
+        try {
+            planScope = PlanScope.valueOf(scope);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "计划范围无效");
         }
-        require(!result.isEmpty(),"没有匹配且需要调整的账户");
-        return result;
+        // 先按账户 ID 升序取得范围账户行锁，再进行快照/差额计算；重放时仍锁原范围、由订单服务返回原单。
+        var ids = accounts.lock(planScope.name(), subject);
+        List<PlanAccountOrderRequest> proposals = new ArrayList<>();
+        for (int account : ids) {
+            var snapshot = portfolios.snapshot(account);
+            if (planScope == PlanScope.PORTFOLIO && !snapshot.matches()) continue;
+            var legs = snapshot.trades();
+            if (legs.isEmpty()) continue;
+            OrderKind kind = snapshot.holdings().isEmpty() ? OrderKind.OPEN : OrderKind.REBALANCE;
+            List<CreateTradeOrderItemRequest> items = legs.stream()
+                    .map(leg -> new CreateTradeOrderItemRequest(leg.target(), leg.source(),
+                            leg.source() == null ? TradeDirection.SUBSCRIBE : TradeDirection.CONVERT, leg.amount()))
+                    .toList();
+            proposals.add(new PlanAccountOrderRequest(account, kind, items));
+        }
+        return commands.createPlanOrders(new CreatePlanOrdersRequest(planScope, subject, actor, key, proposals)).orderIds();
     }
 }
