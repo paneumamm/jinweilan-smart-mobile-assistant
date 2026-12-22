@@ -258,3 +258,41 @@ public record PlanOrderBatchResult(String planId, PlanScope scope, int subjectId
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 决策/历史接口增量（2026-12-22，已实现自测待审查）
+
+### `POST /api/orders/{id}/decision`（路径/统一响应/成功状态字符串保持）
+
+|字段|契约|
+|---|---|
+|认证|仅已认证交易员 `SCOPE_trader`；匿名401/40100、投顾403/40300；操作人取 Principal|
+|请求|`{"scenario":"SUCCESS"}`（仅 SUCCESS/FAIL/PARTIAL/TIMEOUT）；或 `{"rejection":"原因"}`。两字段同时提供、均未提供、未知场景、坏JSON、非法原因为400/40000；rejection 先 trim，空→400“驳回原因不能为空”，trim后>200→400，合法保存trim原文1–200字。原备注不被覆盖|
+|业务错误|不存在订单409/40900“交易单不存在或已处理”；终态重复或交叉409/40900“交易单已处理: STATUS”；TIMEOUT由模拟网关409“模拟超时，未执行。交易单保持待处理状态”；单明细 PARTIAL 409“部分成功需要多笔明细”（网关前）；当前基金停用/不可申赎409；校验失败无业务写入|
+|成功 data|`"SUCCESS"`/`"FAIL"`/`"PARTIAL"`/`"REJECTED"`；HTTP200|
+
+- 执行前校验订单状态、至少一明细、单明细禁PARTIAL、当前基金状态；暂停基金禁止执行但允许整单驳回。成功/失败/部分成功严格按数据库全部原始明细逐笔结果汇总，主单与明细/交割/入账/终态日志同事务；TIMEOUT/校验失败/技术异常整个回滚保持PENDING。重复/终态请求在网关前拒绝，无自动重试。
+- 模拟网关返回契约不变；DUMMY/非法测试替身仅验证事务。有效模拟FAIL仍产生 executed=0、reason非空的失败交割但不改资产，替换继续走D `/api/corrections`。
+
+### `GET /api/orders/{id}/logs`
+
+- 权限：匿名401/40100；投顾、交易员均只读200。路径id为正整数，不存在404/40400“交易单不存在: id”；`page`默认1≥1；`size`默认20、范围1..100；非法数字/越界400/40000；空历史或越界页返回200空`items`且保留真实`total`、请求page/size。
+- `data` 为统一 `PageResult`：`{items:[{id,orderId,orderNo,actor,action,occurredAt}],page,size,total}`。`id`为operation_log日志ID；`occurredAt`为UTC Instant ISO字符串，缺失null；`actor/action`来自审计，空/缺失不补造，页面显示未知。固定 `created_at ASC, id ASC` 稳定升序；只返回该订单日志，不依赖workspace。
+- 每张新单恰一次`CREATE`；每次有效终态恰一条对应SUCCESS/FAIL/PARTIAL/REJECTED日志；重复被拒绝、TIMEOUT、校验失败、回滚无终态日志。无新迁移。
+
+### 列表/详情增量字段
+
+- `TradeOrderListVO`/详情新增 `itemCount`（整数，明细笔数），用于确认框展示与单明细PARTIAL禁用；列表/详情既有分页筛选/排序不变。
+- `TradeOrderItemVO`新增 `failureReason`（string|null）：仅从`settlement.reason`读取失败明细可靠原因，无交割/成功腿为null；前端失败明细显示原因，缺失显示未知提示，不推断。`tradeQuantity`继续为参考估算，不是实际成交份额。
+
+### HTTP 最小示例（隔离 `jinweilan_phase4_accept`，本机教学账号）
+
+```json
+POST /api/orders/2/decision   {"scenario":"SUCCESS"}  → 200 {"code":0,"data":"SUCCESS",...}
+POST /api/orders/3/decision   {"rejection":"  风险等级不匹配，请重新评估  "} → 200 data "REJECTED"（保存trim）
+POST /api/orders/1/decision   {"scenario":"SUCCESS"}  → 409 {"code":40900,"message":"交易单已处理: REJECTED",...}
+GET  /api/orders/3/logs?page=1&size=20 → 200 data {items:[CREATE…,REJECTED…],total:2,...}
+```
+
+B/C 制单调用 `createPlanOrders`、PR #4账户→订单锁序均保持；D共享契约和临时模拟结果见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00

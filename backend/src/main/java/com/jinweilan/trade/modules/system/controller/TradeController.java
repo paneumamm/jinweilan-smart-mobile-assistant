@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.*;
 public class TradeController {
     public record Plan(@NotNull @Pattern(regexp="ACCOUNT|PORTFOLIO") String scope,
                        @Positive int subject, @NotNull UUID requestId) {}
-    public record Decision(Scenario scenario,@Size(max=200) String rejection) {}
+    // 驳回原因由决策服务 trim 后校验非空及最长 200 字；同时提供/均未提供/非法原因返回参数错误 400。
+    public record Decision(Scenario scenario,String rejection) {}
     public record Correction(@Positive long settlement,@NotBlank @Size(max=16) String target) {}
 
     private final Plans plans;

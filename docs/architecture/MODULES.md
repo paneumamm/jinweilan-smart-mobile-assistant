@@ -101,3 +101,13 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 `order.Orders` 增加只读 `findAccountId` 供 `settlement.Decisions` 先定位再按账户→订单顺序加锁；`Decisions` 签名/返回及内部交割写入未变，最外层RC。`order` 不调用持仓/交割Mapper，`settlement` 仍共享编排，B/C制单/D差错既有入口不改。详见 [修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+## Phase 4 模块职责补充（2026-12-22）
+
+|模块|Phase 4职责/共享|
+|---|---|
+|`order`（A）|`OrderStatePolicy`唯一转换/汇总；`Orders.finish`条件更新+审计、`recordItemResult`供D回执逐笔；`TradeOrderLogVO`/QueryMapper日志分页；列表itemCount/明细failureReason只读查询；仍不调用其他模块Mapper/不写交割逻辑|
+|`settlement.Decisions`（共享编排）|A决策入口：保留账户→订单锁/RC，输入规范化、回执完整性校验、逐笔交割/明细/持仓原子写入/汇总；D最新SettlementReceipts保持独立渠道，尚未真实合入，模拟合并/共享方法证据见Phase4日志|
+|`system`/安全/前端|TradeController Decision参数由服务trim校验；GET logs两角色只读；共用`TradeOrderDecision.vue`仅交易员PENDING可操作，ApiError/详情请求序号/历史独立错误；B/C页面/算法/D差错未改|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00

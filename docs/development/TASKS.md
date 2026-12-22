@@ -127,3 +127,18 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
+
+## Phase 4 · 成员 A 交易单下单、驳回与状态管理
+
+状态为自测完成待审查；未提交/推送/合并，不宣称阶段验收完成。
+
+|编号|任务|负责|状态|证据|
+|---|---|---|---|---|
+|P4-A01|统一状态转换/明细汇总/终态校验/审计，保留PR4锁序|A|DONE（自测）|OrderStatePolicy、Orders.finish、Decisions；Phase4DecisionIntegration7、ReceiptInjection4|
+|P4-A02|决策接口权限/参数trim/错误契约/回执校验/并发事务保护|A|DONE（自测）|Phase4ApiIntegration2、Concurrency3、ReceiptInjection4；T02/T07–T10通过|
+|P4-A03|GET /api/orders/{id}/logs按订单分页+缺失字段未知|A|DONE（自测）|TradeOrderLogVO/查询mapper/service/security；Phase4ApiIntegration.t11与Chrome历史|
+|P4-A04|TradeOrderDecision共用组件；列表/详情操作/字数校验/禁重复/409与未知刷新/历史分页失败/防串单/失败原因估算|A|DONE（自测）|组件、List/Detail、ApiError；Chrome T12两会话通过，截图6张|
+|P4-A05|T01–T12验收/全量/文档；D共享与模拟合并记录|A|DONE（待审查）|官方verify88、npm ci/build、T12实际；D模拟121/122，1旧文案待D；Phase4日志/Pan签名|
+|P4-INT|D最新回执真实合入/委托口径、D旧测试同步最新C契约、提交推送PR|D/A/负责人|待协调/授权|无真实develop D集成；未改D分支；stash备份保留；规则STOP at Phase4|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00

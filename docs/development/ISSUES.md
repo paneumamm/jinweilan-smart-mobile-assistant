@@ -77,3 +77,14 @@ I01–I05 已有 [Phase 1 试行规则](../architecture/PHASE1_DESIGN.md)，须�
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 联调/审查注意项（2026-12-22）
+
+|编号|事项|状态/责任|影响与建议|
+|---|---|---|---|
+|P4-I01|D最新`SettlementReceipts`（`origin/feature/settlement-correction@5ff13e2`）未在真实develop，A本地HTTP仍由Decisions直接编排交割写入；A已补D所需`Orders.recordItemResult`等共享桥接|待D/A真实合入协调|temp模拟合并REST/直接回执测试通过；建议D合入最新develop后统一由A Decisions保留编排或回调D ingest，同时保留OrderStatePolicy/明细状态/输入trim契约，双套测试复跑。未改D分支|
+|P4-I02|模拟合并唯一失败：D旧`Phase3RebalanceContractTest:302`期望不存在账户9999的ACCOUNT计划返回“没有匹配且需要调整的账户”，最新C返回409“财富账户不存在”|D测试/契约待同步|不是A Phase4回归失败，未删/改D断言；D rebase最新develop时更新其不存在账户合同测试。真实develop无D提交故未发生|
+|P4-I03|A Phase4为本地未提交WIP；原`stash@{0}`保留（已apply未drop），本地HEAD=`origin/develop@0b78372`领先旧origin/feature/trade-order@95dbb34|待负责人审查/授权|未commit/push/PR；继续前请以工作区+备份为准，审查后按授权提交/推送新PR，不夹入无关阶段。|
+|P4-I04|A `Decisions`直接验证/写入交割表以在D未合入时完成A可测部分，D最新SettlementReceipts另有更丰富幂等重放/直接调用；两实现并存仅模拟合并验证|架构/契约衔接|真实合入时由负责人确认唯一入口，避免双实现漂移；A HTTP/前端T12证据来自A Decisions，不冒称D实盘。此前PR4-02外层RR约束仍适用|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00

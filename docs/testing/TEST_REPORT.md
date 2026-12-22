@@ -216,3 +216,22 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 交易单下单、驳回与状态管理 · 自测报告（2026-12-22，待审查）
+
+基线：本地分支快进至 `origin/develop@0b78372`（含 B/C 集成、PR #4 锁序修复），恢复并继续本地未提交 Phase 4 WIP；未提交/推送/合并。完整请求/响应/数据库行/截图索引见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+
+|项目|实际结果|
+|---|---|
+|A 后端官方 `.\scripts\test-backend.ps1`|退出0，**Tests run:88, Failures:0, Errors:0, Skipped:0，BUILD SUCCESS**；隔离MySQL V1–V7，无开发库业务写入|
+|新增A Phase4测试|共16通过：Phase4ApiIntegrationTest2（T02/T11）、Phase4DecisionIntegrationTest7（T03/T04/T05多腿/T06/T07）、Phase4ReceiptInjectionTest4（T05单腿网关前拒绝/T07暂停/T09非法回执/T10持久化注入）、Phase4ConcurrencyIntegrationTest3（T08）|
+|既有回归|72项通过：C并发4等共6、B/A Phase3 9、原TradeOrder并发/回滚/权限/查询/历史/校验/服务等、PR4死锁回归10、决策并发3、Workflow4（含手动调仓/差错）。未删断言/跳测试|
+|T01–T09状态/资金/回执|真实隔离库：T03现金103 3成功交割入账/101转换精确差额；T04全失败3失败交割资产不变、差错新单可追溯且原单不复用；T05多腿PARTIAL仅首腿入账/单腿网关前拒绝；T06驳回原因trim独立备注、兄弟仍可独立成功；T07超时保持PENDING可重试、暂停禁执行但允许驳回；T08双执行/执行驳回/不同账户/制单决策两方向锁序；T09注入缺项/重复明细/重复执行号/跨单/金额/失败原因7类均整笔回滚，合法乱序正确归属。逐项数值见日志表|
+|T10技术异常注入|真实MySQL/事务，第一腿成功写入后第二腿spy抛异常：主单/明细保持PENDING、交割0、持仓/现金回滚、仅CREATE；重试成功2笔交割/2明细SUCCESS/正确资产，无自动重发。测试替身不当真实网关|
+|T11历史接口|logs匿名401、两角色只读200，只返回本单；页大小稳定升序字段完整，越界空、不存在404、非法分页400；空历史空items；空actor/action/null时间原样返回，前端显示未知；列表/详情不依赖全量workspace|
+|T12真实双角色Chrome159|两独立会话投顾tg/交易员jy，隔离验收库V1–V7最终jar+Vite：投顾只读，交易员列表PENDING筛选确认104→成功通知、筛选保留；102详情驳回空/纯空白禁确认、取消无请求/无日志、合法trim原因成功整单REJECTED/历史[制单,驳回]；101单明细PARTIAL选项禁用、取消无写入；另一终端先驳回101后旧页提交→409提示并自动重查已驳回/胜者原因/历史[制单,驳回]；投顾刷新一致且104详情两笔成功/历史[制单,成功]/估算提示。无JS异常/HTTP5xx，后端日志无ERROR/Exception。验收库最终计划2/订单3/明细6/交割2/日志6，资产与逐单结果一致；结束停服务/DROP验收库|
+|前端官方|`npm.cmd ci --no-audit --no-fund`退出0；`npm.cmd run build`退出0，vue-tsc通过，1690 modules；未重做导航/样式|
+|临时模拟D合并|temp detached worktree base0b+Phase4 WIP；合并`origin/feature/settlement-correction@5ff13e2`（模拟提交`36c4faa`，已清理）；后端122项，**121通过/1失败/0错误/0跳过**。D直接回执`SettlementReceiptsTest`8、`Phase4ReceiptContractTest`6、模块查询9等通过，A Phase416/PR4全通过；唯一失败D旧`Phase3RebalanceContractTest:302`预期不存在账户9999返回“没有匹配且需要调整的账户”，最新C实际409“财富账户不存在”，为D分支旧契约不同步，不是A失败。模拟合并前端npm ci/build通过1698 modules；未做D合并副本浏览器。证据`.local/phase4-evidence/d-integration-verify.log`|
+|未验证/待协调|真实develop尚未包含D最新提交；D共享`recordItemResult`等桥接已在模拟编译/直接回执测试通过，真实合入/委托方式仍待D/A协调；D旧测试文案需D按最新C契约更新。未验证真实外部网关/异步/费用/独立赎回/成交份额/容量压测；所有创建/余额/份额估算/交割仍教学模拟。Phase4未提交/推送/PR，待审查|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
