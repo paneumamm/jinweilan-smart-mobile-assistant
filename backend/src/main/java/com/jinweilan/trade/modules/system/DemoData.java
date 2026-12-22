@@ -21,11 +21,14 @@ public class DemoData implements ApplicationRunner {
         String advisor = System.getenv("DEMO_ADVISOR");
         String trader = System.getenv("DEMO_TRADER");
         if (advisor == null || trader == null || advisor.length() < 12 || trader.length() < 12) return;
-        if (db.queryForObject("SELECT COUNT(*) FROM sys_user", Integer.class) != 0 ||
-            db.queryForObject("SELECT COUNT(*) FROM fund", Integer.class) != 0) return;
-        new ResourceDatabasePopulator(new ClassPathResource("demo.sql")).execute(db.getDataSource());
-        create("advisor", advisor);
-        create("trader", trader);
+        if (db.queryForObject("SELECT COUNT(*) FROM sys_user", Integer.class) == 0 &&
+            db.queryForObject("SELECT COUNT(*) FROM fund", Integer.class) == 0) {
+            new ResourceDatabasePopulator(new ClassPathResource("demo.sql")).execute(db.getDataSource());
+            create("advisor", advisor);
+            create("trader", trader);
+        }
+        // 已在运行的教学库也要获得 Phase 2 基金字段和新增的暂停/停用状态样例；upsert 可重复执行。
+        new ResourceDatabasePopulator(new ClassPathResource("fund-catalog.sql")).execute(db.getDataSource());
     }
 
     private void create(String name, String password) {
