@@ -9,6 +9,8 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       connection-timeout: 3000
+      # 与连接串 connectionTimeZone=UTC 对齐，避免 TIMESTAMP 读写出现 8 小时偏移。
+      connection-init-sql: "SET time_zone = '+00:00'"
   flyway:
     enabled: true
     clean-disabled: true
@@ -21,3 +23,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true

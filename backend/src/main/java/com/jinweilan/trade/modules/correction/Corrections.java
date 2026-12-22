@@ -42,9 +42,8 @@ public class Corrections {
             """,Integer.class,item)==1,"已有更新的调仓交割，请重新评估");
         Leg leg=db.queryForObject("SELECT source_code,amount FROM trade_item WHERE id=?",
                 (rs,i)->new Leg(rs.getString(1),target,rs.getBigDecimal(2)),item);
-        long order=orders.create(account,null,"CORRECTION",List.of(leg),actor);
+        long order=orders.createCorrection(account,settlement,leg,actor);
         db.update("INSERT INTO correction_record VALUES (?,?,?)",settlement,order,actor);
         return order;
     }
 }
-
