@@ -53,3 +53,9 @@
 启动仍使用 `.\scripts\start-backend.ps1` 与 `.\scripts\start-frontend.ps1`；隔离后端测试为 `.\scripts\test-backend.ps1`。开发前请先备份；已有开发库启动时由 Flyway 自动增量到 V4，仅 dev 且非 prod 的教学目录 upsert 不会进入生产。接口契约见 [API_CONTRACT.md](docs/api/API_CONTRACT.md)，本阶段记录见 [Phase 2 日志](docs/development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 交易单审查修复（2026-12-22）
+
+交易单管理按审查意见补齐：所有直接制单、组合/账户调仓、差错重发及交易员执行前复核共用基金有效/可申购/可赎回限制；组合计划用 `rebalance_plan_account` 固定创建时账户范围，原计划不能给范围外账户追加订单；明细保存参考净值日期快照，基金后续改净值/日期不回写历史，旧历史无日期显示“未知”；列表和详情独立展示交易员驳回原因原文并保留原备注。数据库由 Flyway 自动增量到 V6。说明与验证见 [审查修复日志](docs/development/logs/trade-order/2026-12-22-review-fixes.md)、[接口契约](docs/api/API_CONTRACT.md)、[测试报告](docs/testing/TEST_REPORT.md)。B 手动作业迁移编号与 C 旧基金查询接入需按日志/台账协调后再合并联调。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

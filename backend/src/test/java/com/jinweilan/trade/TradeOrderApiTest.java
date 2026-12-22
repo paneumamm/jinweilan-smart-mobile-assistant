@@ -147,7 +147,7 @@ class TradeOrderApiTest {
                 .andExpect(jsonPath("$.data.items[0].tradeAmount").value(1234.56))
                 .andExpect(jsonPath("$.data.items[0].tradeQuantity").value(999.1583))
                 .andExpect(jsonPath("$.data.items[0].referenceNetValue").value(1.2356))
-                .andExpect(jsonPath("$.data.items[0].netValueDate").value("2026-12-18"))
+                .andExpect(jsonPath("$.data.items[0].referenceNetValueDate").value("2026-12-18"))
                 .andExpect(jsonPath("$.data.items[0].status").value("PENDING"));
 
         request(advisor, get("/api/orders").param("createdFrom", after.toString()), 200)
@@ -182,6 +182,32 @@ class TradeOrderApiTest {
         assertEquals("SUCCESS", db.queryForObject("SELECT status FROM trade_order WHERE id=?", String.class, id));
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM settlement WHERE item_id IN (SELECT id FROM trade_item WHERE order_id=?)",
                 Integer.class, id));
+    }
+
+    @Test
+    void rejectedOrderReturnsRejectionSeparatelyAndKeepsOriginalRemark() throws Exception {
+        Map<String, Object> body = validBody("HTTP-REJECT");
+        body.put("remark", "原始备注：请保留");
+        JsonNode created = data(request(advisor, post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(body)), 200));
+        long id = created.get("orderId").asLong();
+        String reason = "重新评估配置：风险等级不匹配";
+        request(trader, post("/api/orders/" + id + "/decision").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("rejection", reason))), 200)
+                .andExpect(jsonPath("$.data").value("REJECTED"));
+
+        request(advisor, get("/api/orders/{id}", id), 200)
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.rejection").value(reason))
+                .andExpect(jsonPath("$.data.remark").value("原始备注：请保留"))
+                .andExpect(jsonPath("$.data.items[0].status").value("REJECTED"));
+        request(advisor, get("/api/orders").param("status", "REJECTED"), 200)
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(id))
+                .andExpect(jsonPath("$.data.items[0].rejection").value(reason))
+                .andExpect(jsonPath("$.data.items[0].remark").value("原始备注：请保留"));
+        assertEquals(reason, db.queryForObject("SELECT rejection FROM trade_order WHERE id=?", String.class, id));
+        assertEquals("原始备注：请保留", db.queryForObject("SELECT remark FROM trade_order WHERE id=?", String.class, id));
     }
 
     private Map<String, Object> validBody(String sourceId) {

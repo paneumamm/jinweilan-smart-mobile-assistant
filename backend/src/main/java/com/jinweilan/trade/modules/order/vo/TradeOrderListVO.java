@@ -20,6 +20,7 @@ public class TradeOrderListVO {
     private BigDecimal totalAmount;
     private String createdBy;
     private String remark;
+    private String rejection;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -49,6 +50,8 @@ public class TradeOrderListVO {
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
     public String getRemark() { return remark; }
     public void setRemark(String remark) { this.remark = remark; }
+    public String getRejection() { return rejection; }
+    public void setRejection(String rejection) { this.rejection = rejection; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

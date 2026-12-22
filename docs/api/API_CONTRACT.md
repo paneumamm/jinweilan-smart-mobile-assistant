@@ -157,3 +157,42 @@ Content-Type: application/json
 同请求体重放返回相同 `orderId/orderNo` 且 `duplicate:true`。然后 `GET /api/orders?sourceType=OPEN&accountId=103&status=PENDING&page=1&size=20` 与 `GET /api/orders/1`。Java 最小调用/DTO 示例见 `TradeOrderServiceTest`；HTTP 示例/权限/异常见 `TradeOrderApiTest`。现有 `/api/plans`、`/api/corrections`、`/api/orders/{id}/decision`、`/api/workspace`、`/api/health` 契约保持兼容，新增字段不改变既有 data 结构。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复增量契约（2026-12-22，已实现并验收）
+
+以下内容更新/补充上文 Phase 2 契约；原历史章节保留。归属仍为成员 A，字段以本节为最新。
+
+### 1. 基金交易限制（所有制单入口 + 执行前复核共用）
+
+`FundTradeValidator.requireTradable(List<Leg>)` 为内部公共校验组件，不新增 HTTP 接口、不改变基金/订单既有请求字段。规则：
+
+|明细类型|目标基金|来源基金|
+|---|---|---|
+|现金申购 `SUBSCRIBE`/`source=null`|必须存在、`status=ACTIVE`、`subscriptionStatus=OPEN`|不适用（提供了来源基金按原参数规则 400）|
+|基金转换 `CONVERT`/有 `source`|同上|必须存在、`status=ACTIVE`、`redemptionStatus=OPEN`，且与目标不同|
+
+不存在 → 404/40400“基金不存在: 代码”；目标停用 → 409/40900“基金已停用: 代码”；目标不可申购 → 409“基金当前不可申购: 代码 (状态)”；来源停用 → 409“来源基金已停用: 代码”；来源不可赎回 → 409“来源基金当前不可赎回: 代码 (状态)”。任一明细失败整笔创建回滚（无单/明细/日志/孤立计划/范围行/差错关联）；执行前复核失败回滚且订单/明细仍 `PENDING`、无交割/持仓/现金变化。`POST /api/orders`、`POST /api/plans`（PORTFOLIO/ACCOUNT）、`POST /api/corrections` 与既有 decision 全部适用。
+
+### 2. 计划来源必须属于创建时确定的账户范围
+
+- 新表 `rebalance_plan_account(plan_id,account_id)` 记录计划创建时实际制单账户，同一事务写入；既有历史由 V5 从 `trade_order.plan_id/account_id` 回填。
+- `POST /api/orders` 的 `sourceType=PORTFOLIO_REBALANCE` 或 `ACCOUNT_REBALANCE`：除计划存在、scope/subject 与账户匹配外，账户必须已登记于该计划范围；否则 **409/40900 `message="财富账户不在来源调仓计划确定的范围内"`**、`data=null`，不新增订单/明细/日志/范围，不影响账户现金/持仓。`sourceType=CORRECTION` 仍仅允许 D 的 `POST /api/corrections` 编排（通用 POST 仍 400）。
+- `POST /api/plans` 响应/幂等不变：同 advisor、scope、subject、requestId 重试返回原订单编号数组；新请求返回实际制单账户（如组合 1 的 `[101,104]`）。`Plans.create` 失败（含基金限制）整批回滚，不留孤立 `rebalance_plan` 或范围登记。账户范围以计划创建时实际制单账户为准，不能因 `wealth_account.portfolio_id` 相同追加 102。
+
+### 3. 列表/详情字段更新
+
+| 模型/字段 | 最新类型/含义 |
+|---|---|
+| `TradeOrderListVO.rejection` / `TradeOrderDetailVO.rejection` | `string\|null`，独立返回 `trade_order.rejection` 驳回原因原文；与 `remark` 分开，备注永不被覆盖 |
+| `TradeOrderItemVO.referenceNetValueDate` | `string(date "YYYY-MM-DD")\|null`，创建明细时保存的目标基金参考净值对应日期快照。**替代原 Phase 2 字段 `netValueDate`**；V6 前历史明细无法确认时为 `null`，页面显示“未知”，不回填当前基金日期 |
+| `TradeOrderItemVO.referenceNetValue` | DECIMAL(12,4) 创建时快照，基金后续改净值不回写历史 |
+| 其他列表/详情字段 | 与上文一致；`remark` 原请求备注仍返回 |
+
+示例（已驳回详情节选）：`{"status":"REJECTED","rejection":"重新评估配置：风险等级不匹配","remark":"原始备注：请保留","items":[{"fundCode":"F01","referenceNetValue":1.2356,"referenceNetValueDate":"2026-12-18","status":"REJECTED"}]}`。查询接口 `GET /api/orders`、`GET /api/orders/{id}` 均无需新增参数，原筛选/分页/排序不变；`TradeOrderCreatedResult` 不变。
+
+### 4. 成员 C 接入基金公共契约（供账户侧接入，由 C 修改其分支）
+
+- `FundQueryService` 字段/枚举/空结果约定见上文第 1 节及实现：`FundVO` 含 `code,name,category,riskLevel,netValue,netValueDate,subscriptionStatus,redemptionStatus,status,createdAt,updatedAt`；`getByCode` 缺失 404；`listByCodes` 去重排序并省略未知；`listByType` 未知返回空列表；`listActive` 仅 ACTIVE；`listByNetValueDate(null)` 400；`query(null)` 返回全部升序；`isActive/canSubscribe/canRedeem` 未知返回 false。教学目录为 9 只（F01–F09），不再是最初 6 只。C 的账户/持仓服务字段与接入方式由 C 负责调整和验证，A 未改 C 分支。
+- 测试/验收证据、B `ManualPlans` 经 `Orders.create` 自动继承、以及 B 远程 V3 迁移编号冲突待协调事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

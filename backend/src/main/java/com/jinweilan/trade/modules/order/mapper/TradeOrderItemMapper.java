@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Select;
 public interface TradeOrderItemMapper extends BaseMapper<TradeOrderItem> {
     @Select("""
         SELECT id, order_id, source_code, target_code, amount AS trade_amount, trade_direction,
-               trade_quantity, reference_net_value, item_status, created_at, updated_at
+               trade_quantity, reference_net_value, reference_net_value_date, item_status, created_at, updated_at
         FROM trade_item WHERE order_id = #{orderId} ORDER BY id
         """)
     List<TradeOrderItem> findByOrderId(@Param("orderId") long orderId);

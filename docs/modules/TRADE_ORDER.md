@@ -55,3 +55,29 @@ P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [
 - 遗留：I01–I05 规则仍待确认；独立赎回/份额发起/净值成交/费用等不在本阶段；纯新增 HTTP 创建无 CORRECTION；旧单回填无真实旧样本；I06 Flyway 警告、I09 workspace 全量/内存令牌、I10 份额估值仍延续。Phase 3 建议 B/C 优先调用公共 Command Service，D 评审差错创建统一到服务内部校验；状态机/下单驳回扩展留 Phase 4。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复：统一基金限制、计划范围与历史详情（2026-12-22）
+
+依据审查修复指令在 Phase 2 基础上补齐以下契约；不改变 B/C 的调仓算法、D 的交割/差错职责及既有接口签名。
+
+### 基金交易限制（唯一口径）
+
+- `order/service/FundTradeValidator.requireTradable(List<Leg>)` 是公共命令、旧 `Orders.createInternal`（含 `Plans.create` 的组合/账户计划、B `ManualPlans`、D `Corrections.resend`）及执行前复核共用的校验组件。现金申购目标须存在、有效 `ACTIVE`、申购 `OPEN`；基金转换还必须来源存在、有效、赎回 `OPEN`，任一明细不合法抛 404（不存在）或 409（停用/不可申赎/不可赎回）并使整笔创建或执行事务回滚。
+- `Orders.createInternal` 与 `TradeOrderCommandServiceImpl` 不再各自实现状态判断；`Decisions.decide` 在锁单、锁账户之后和调用 `TradingGateway` 之前读取该单全部明细再次 `requireTradable`。已暂停/停用基金的执行失败后订单与明细仍为 `PENDING`、无交割/入账/终态日志，恢复可交易后可重新决策；驳回分支不受限制。开发库/测试库未对暂停基金发生持仓变动。
+
+### 计划的账户范围快照
+
+- `V5__plan_account_scope.sql` 新增 `rebalance_plan_account(plan_id,account_id,created_at)`，为 A 协调的订单/计划边界表；`Orders.createInternal` 在实际计划制单的同一事务登记账户，旧计划按既有 `trade_order.plan_id/account_id` 回填。`Plans.create` 的账户锁定、匹配、逐户制单、整批回滚与按 requestId 幂等返回逻辑保持，B 手动作业和 C `AccountRebalances` 经 `Orders.create` 自动获得登记。
+- `TradeOrderCommandServiceImpl.resolveSource` 对 `PORTFOLIO_REBALANCE`/`ACCOUNT_REBALANCE` 除 scope/subject 外必须确认账户在 `rebalance_plan_account`（或该计划确有该账户订单兜底）；否则 409/40900“财富账户不在来源调仓计划确定的范围内”。仅所属组合同为 1 不再足以用原计划给 102 追加订单。同键同内容重放仍返回原结果，同请求编号重试计划仍返回原订单编号，不新增计划/范围/订单。
+
+### 历史参考净值日期与驳回原因
+
+- `V6__item_reference_net_value_date.sql` 给 `trade_item` 增加 `reference_net_value_date DATE NULL`；V6 前历史行保持 NULL 不回填。公共命令与旧 `Orders.createInternal` 创建明细时同时写 `reference_net_value`、`reference_net_value_date`（及估算份额）。详情 VO 明细字段为 `referenceNetValueDate`（替代原 `netValueDate` 名称）；`TradeOrderQueryMapper.xml` 只从 `trade_item` 快照列读取，不再取 fund 当前 `net_value_date`，基金后续改净值/日期不影响原订单，NULL 时接口返 null、页面显示“未知”。
+- 列表/详情 VO 增加独立 `rejection`，XML 映射 `trade_order.rejection`；`remark` 保持原值。列表“备注 / 驳回原因”列同时显示原备注与驳回原文；详情基础信息独立展示“驳回原因”“备注”两行。交易员既有驳回提交后，投顾刷新列表/详情均看到原文与已驳回状态。
+
+### 数据口径与验收
+
+- 金额/份额/净值/权重精度沿用 [DATABASE.md](../architecture/DATABASE.md)；新接口字段/错误/幂等与 C 接入约定见 [API_CONTRACT.md](../api/API_CONTRACT.md)。未变更订单基础状态枚举，未新增执行/入账业务。
+- 实际测试：后端隔离 MySQL **45/45 通过**（新增 `FundTradeRestrictionIntegrationTest` 5、`TradePlanScopeApiTest` 1、`TradeOrderHistoryIntegrationTest` 3，`TradeOrderApiTest` 增至 4 并覆盖 rejection/remark），前端构建通过，Chrome 双角色实测历史日期、未知日期、交易员页面驳回与投顾刷新显示原文。完整命令、证据、未验证项与 B/C 集成注意事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

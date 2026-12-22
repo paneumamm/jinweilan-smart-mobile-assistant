@@ -27,6 +27,7 @@ export interface TradeOrderListVO {
   totalAmount: number
   createdBy: string
   remark: string | null
+  rejection: string | null
   createdAt: string
   updatedAt: string
 }
@@ -43,7 +44,7 @@ export interface TradeOrderItemVO {
   tradeAmount: number
   tradeQuantity: number
   referenceNetValue: number
-  netValueDate: string
+  referenceNetValueDate: string | null
   status: OrderItemStatus
 }
 

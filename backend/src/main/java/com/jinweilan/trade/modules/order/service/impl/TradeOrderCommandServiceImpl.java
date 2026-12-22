@@ -1,9 +1,7 @@
 package com.jinweilan.trade.modules.order.service.impl;
 
-import com.jinweilan.trade.modules.fund.enums.FundStatus;
-import com.jinweilan.trade.modules.fund.enums.FundTradeStatus;
-import com.jinweilan.trade.modules.fund.service.FundQueryService;
 import com.jinweilan.trade.modules.fund.vo.FundVO;
+import com.jinweilan.trade.modules.order.Leg;
 import com.jinweilan.trade.modules.order.dto.CreateTradeOrderItemRequest;
 import com.jinweilan.trade.modules.order.dto.CreateTradeOrderRequest;
 import com.jinweilan.trade.modules.order.entity.TradeOrder;
@@ -15,16 +13,14 @@ import com.jinweilan.trade.modules.order.enums.OrderStatus;
 import com.jinweilan.trade.modules.order.enums.TradeDirection;
 import com.jinweilan.trade.modules.order.mapper.TradeOrderMapper;
 import com.jinweilan.trade.modules.order.service.TradeOrderCommandService;
+import com.jinweilan.trade.modules.order.service.FundTradeValidator;
 import com.jinweilan.trade.modules.order.service.TradeOrderWriter;
 import com.jinweilan.trade.modules.order.vo.TradeOrderCreatedResult;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -38,13 +34,13 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
     private static final int QUANTITY_SCALE = 4;
     private final TradeOrderMapper orderMapper;
     private final TradeOrderWriter writer;
-    private final FundQueryService fundQueryService;
+    private final FundTradeValidator fundTradeValidator;
 
     public TradeOrderCommandServiceImpl(TradeOrderMapper orderMapper, TradeOrderWriter writer,
-                                        FundQueryService fundQueryService) {
+                                        FundTradeValidator fundTradeValidator) {
         this.orderMapper = orderMapper;
         this.writer = writer;
-        this.fundQueryService = fundQueryService;
+        this.fundTradeValidator = fundTradeValidator;
     }
 
     @Override
@@ -97,7 +93,8 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
         }
 
         SourceResolution source = resolveSource(request.sourceType(), sourceId, accountId, portfolioId);
-        Map<String, FundVO> funds = loadAndValidateFunds(items);
+        Map<String, FundVO> funds = fundTradeValidator.requireTradable(items.stream()
+                .map(item -> new Leg(item.sourceCode(), item.targetCode(), item.amount())).toList());
 
         if (orderMapper.countPendingByAccount(accountId) > 0) {
             throw conflict("账户 " + accountId + " 有待处理交易单");
@@ -135,6 +132,7 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
             entity.setTradeDirection(item.direction());
             entity.setTradeAmount(item.amount());
             entity.setReferenceNetValue(target.netValue());
+            entity.setReferenceNetValueDate(target.netValueDate());
             entity.setTradeQuantity(quantity);
             entity.setItemStatus(OrderItemStatus.PENDING);
             entities.add(entity);
@@ -158,6 +156,7 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
                 if (subject == null || subject != portfolioId) {
                     throw bad("财富账户不属于来源组合调仓计划的范围");
                 }
+                requirePlanAccount(sourceId, accountId);
                 yield new SourceResolution(sourceId, OrderKind.REBALANCE);
             }
             case ACCOUNT_REBALANCE -> {
@@ -172,6 +171,7 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
                 if (subject == null || subject != accountId) {
                     throw bad("来源账户调仓计划与财富账户不匹配");
                 }
+                requirePlanAccount(sourceId, accountId);
                 yield new SourceResolution(sourceId, OrderKind.REBALANCE);
             }
             case CORRECTION -> {
@@ -199,42 +199,12 @@ public class TradeOrderCommandServiceImpl implements TradeOrderCommandService {
         };
     }
 
-    private Map<String, FundVO> loadAndValidateFunds(List<NormalizedItem> items) {
-        Set<String> codes = new LinkedHashSet<>();
-        for (NormalizedItem item : items) {
-            codes.add(item.targetCode());
-            if (item.sourceCode() != null) {
-                codes.add(item.sourceCode());
-            }
+    /** 计划范围以创建计划时实际登记的账户为准；历史计划/已制单账户由迁移回填或订单兜底确认。 */
+    private void requirePlanAccount(String planId, int accountId) {
+        if (orderMapper.countPlanAccounts(planId, accountId) == 0
+                && orderMapper.countPlanOrders(planId, accountId) == 0) {
+            throw conflict("财富账户不在来源调仓计划确定的范围内");
         }
-        Map<String, FundVO> loaded = new LinkedHashMap<>();
-        for (FundVO fund : fundQueryService.listByCodes(codes)) {
-            loaded.put(fund.code(), fund);
-        }
-        for (String code : codes) {
-            if (!loaded.containsKey(code)) {
-                throw notFound("基金不存在: " + code);
-            }
-        }
-        for (NormalizedItem item : items) {
-            FundVO target = loaded.get(item.targetCode());
-            if (target.status() != FundStatus.ACTIVE) {
-                throw conflict("基金已停用: " + target.code());
-            }
-            if (target.subscriptionStatus() != FundTradeStatus.OPEN) {
-                throw conflict("基金当前不可申购: " + target.code() + " (" + target.subscriptionStatus() + ")");
-            }
-            if (item.direction() == TradeDirection.CONVERT) {
-                FundVO source = loaded.get(item.sourceCode());
-                if (source.status() != FundStatus.ACTIVE) {
-                    throw conflict("来源基金已停用: " + source.code());
-                }
-                if (source.redemptionStatus() != FundTradeStatus.OPEN) {
-                    throw conflict("来源基金当前不可赎回: " + source.code() + " (" + source.redemptionStatus() + ")");
-                }
-            }
-        }
-        return loaded;
     }
 
     private static List<NormalizedItem> normalizeItems(List<CreateTradeOrderItemRequest> inputs) {

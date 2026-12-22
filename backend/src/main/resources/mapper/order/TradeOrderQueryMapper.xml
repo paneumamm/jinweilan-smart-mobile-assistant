@@ -16,6 +16,7 @@
         <result property="totalAmount" column="total_amount"/>
         <result property="createdBy" column="created_by"/>
         <result property="remark" column="remark"/>
+        <result property="rejection" column="rejection"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
@@ -34,14 +35,14 @@
         <result property="tradeAmount" column="trade_amount"/>
         <result property="tradeQuantity" column="trade_quantity"/>
         <result property="referenceNetValue" column="reference_net_value"/>
-        <result property="netValueDate" column="net_value_date"/>
+        <result property="referenceNetValueDate" column="reference_net_value_date"/>
         <result property="status" column="item_status"/>
     </resultMap>
 
     <sql id="orderColumns">
         o.id, o.order_no, o.source_type, o.source_id, o.account_id, a.name AS account_name,
         o.portfolio_id, p.name AS portfolio_name, o.kind, o.status, o.total_amount,
-        o.created_by, o.remark, o.created_at, o.updated_at
+        o.created_by, o.remark, o.rejection, o.created_at, o.updated_at
     </sql>
 
     <sql id="orderFilters">
@@ -112,7 +113,7 @@
         SELECT i.id, i.order_id, i.source_code AS source_fund_code, sf.name AS source_fund_name,
                i.target_code AS fund_code, f.name AS fund_name, f.category AS fund_category,
                i.trade_direction, i.amount AS trade_amount, i.trade_quantity,
-               i.reference_net_value, f.net_value_date, i.item_status
+               i.reference_net_value, i.reference_net_value_date, i.item_status
         FROM trade_item i
         JOIN fund f ON f.code = i.target_code
         LEFT JOIN fund sf ON sf.code = i.source_code

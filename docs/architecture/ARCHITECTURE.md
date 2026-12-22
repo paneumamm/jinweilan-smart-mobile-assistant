@@ -46,3 +46,11 @@ A 维护架构和交易单，负责 develop 联调。B、C 分别负责组合和
 - 前端：`/trade-order` 使用独立 `TradeOrderList.vue`，`/trade-order/:id(\\d+)` 使用 `TradeOrderDetail.vue`，其余四条业务路由继续共用 `Trading.vue`；`App.vue` 将详情路径归并到交易单标签。详见 [Phase 2 独立日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复：统一交易政策与计划范围（2026-12-22）
+
+- 基金交易限制收敛到 `order/service/FundTradeValidator`：公共命令、旧 `Orders.createInternal` 与 `settlement/Decisions` 执行前复核共用，不在各入口复制规则。创建失败整笔回滚；执行复核在锁单/锁账户后、网关受理前，失败保留待处理且不产生持仓/交割变化。组件只依赖公共 `FundQueryService` 与 `order.Leg`，未新增跨模块 Mapper 访问。
+- `rebalance_plan_account` 是 A 协调的计划账户范围快照，由所有计划制单共用的 `Orders.createInternal` 在订单事务内登记；`TradeOrderCommandServiceImpl.resolveSource` 用其限制公共创建只引用原计划账户。B/C 的算法、D 的网关/交割策略未变；A 未修改 B/C 分支。
+- `V6` 使 `trade_item` 同时保存参考净值及对应日期快照，查询只读明细；历史未知日期为 null，由前端显示未知。`rejection` 与 `remark` 在表、VO、接口、页面全链路独立。详细与跨成员事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

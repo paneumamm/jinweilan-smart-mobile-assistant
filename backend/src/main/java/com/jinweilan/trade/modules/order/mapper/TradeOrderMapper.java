@@ -2,6 +2,7 @@ package com.jinweilan.trade.modules.order.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.jinweilan.trade.modules.order.entity.TradeOrder;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -26,6 +27,15 @@ public interface TradeOrderMapper extends BaseMapper<TradeOrder> {
 
     @Select("SELECT subject_id FROM rebalance_plan WHERE id = #{planId}")
     Integer findPlanSubject(@Param("planId") String planId);
+
+    @Insert("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (#{planId},#{accountId})")
+    int registerPlanAccount(@Param("planId") String planId, @Param("accountId") int accountId);
+
+    @Select("SELECT COUNT(*) FROM rebalance_plan_account WHERE plan_id = #{planId} AND account_id = #{accountId}")
+    int countPlanAccounts(@Param("planId") String planId, @Param("accountId") int accountId);
+
+    @Select("SELECT COUNT(*) FROM trade_order WHERE plan_id = #{planId} AND account_id = #{accountId}")
+    int countPlanOrders(@Param("planId") String planId, @Param("accountId") int accountId);
 
     @Select("SELECT outcome FROM settlement WHERE id = #{settlementId}")
     String findSettlementOutcome(@Param("settlementId") long settlementId);

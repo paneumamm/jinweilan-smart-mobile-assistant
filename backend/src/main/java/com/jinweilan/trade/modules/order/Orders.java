@@ -1,7 +1,6 @@
 package com.jinweilan.trade.modules.order;
 
 import com.jinweilan.trade.modules.audit.Audit;
-import com.jinweilan.trade.modules.fund.service.FundQueryService;
 import com.jinweilan.trade.modules.fund.vo.FundVO;
 import com.jinweilan.trade.modules.order.entity.TradeOrder;
 import com.jinweilan.trade.modules.order.entity.TradeOrderItem;
@@ -11,11 +10,13 @@ import com.jinweilan.trade.modules.order.enums.OrderSourceType;
 import com.jinweilan.trade.modules.order.enums.OrderStatus;
 import com.jinweilan.trade.modules.order.enums.TradeDirection;
 import com.jinweilan.trade.modules.order.mapper.TradeOrderMapper;
+import com.jinweilan.trade.modules.order.service.FundTradeValidator;
 import com.jinweilan.trade.modules.order.service.TradeOrderWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -32,15 +33,15 @@ public class Orders {
     private final Audit audit;
     private final TradeOrderMapper orderMapper;
     private final TradeOrderWriter writer;
-    private final FundQueryService fundQueryService;
+    private final FundTradeValidator fundTradeValidator;
 
     public Orders(JdbcTemplate db, Audit audit, TradeOrderMapper orderMapper,
-                  TradeOrderWriter writer, FundQueryService fundQueryService) {
+                  TradeOrderWriter writer, FundTradeValidator fundTradeValidator) {
         this.db = db;
         this.audit = audit;
         this.orderMapper = orderMapper;
         this.writer = writer;
-        this.fundQueryService = fundQueryService;
+        this.fundTradeValidator = fundTradeValidator;
     }
 
     /** Phase 1 计划制单入口。同一计划 UUID 作为幂等标识，按账户维度唯一。 */
@@ -80,12 +81,17 @@ public class Orders {
         String idempotencyKey = explicitKey != null ? explicitKey
                 : plan != null ? plan : "LEGACY-" + UUID.randomUUID();
 
+        // 所有制单入口共用同一基金限制：任一明细目标不可申购或转换来源不可赎回，整笔回滚。
+        for (Leg leg : trades) {
+            require(leg != null && leg.amount() != null && leg.amount().signum() > 0, "交易金额必须大于 0");
+        }
+        Map<String, FundVO> funds = fundTradeValidator.requireTradable(trades);
+
         BigDecimal total = BigDecimal.ZERO;
         List<TradeOrderItem> items = new ArrayList<>();
         for (Leg leg : trades) {
-            require(leg != null && leg.amount() != null && leg.amount().signum() > 0, "交易金额必须大于 0");
             BigDecimal amount = leg.amount().setScale(2, RoundingMode.UNNECESSARY);
-            FundVO target = fundQueryService.getByCode(leg.target());
+            FundVO target = funds.get(leg.target().trim());
             BigDecimal quantity = amount.divide(target.netValue(), 4, RoundingMode.HALF_UP);
             require(quantity.signum() > 0, "按参考净值折算的份额低于最小精度: " + target.code());
             TradeOrderItem item = new TradeOrderItem();
@@ -94,6 +100,7 @@ public class Orders {
             item.setTradeDirection(leg.source() == null ? TradeDirection.SUBSCRIBE : TradeDirection.CONVERT);
             item.setTradeAmount(amount);
             item.setReferenceNetValue(target.netValue());
+            item.setReferenceNetValueDate(target.netValueDate());
             item.setTradeQuantity(quantity);
             item.setItemStatus(OrderItemStatus.PENDING);
             items.add(item);
@@ -112,7 +119,12 @@ public class Orders {
         order.setTotalAmount(total.setScale(2, RoundingMode.UNNECESSARY));
         order.setCreatedBy(actor);
         order.setIdempotencyKey(idempotencyKey);
-        return writer.persist(order, items);
+        TradeOrder saved = writer.persist(order, items);
+        if (plan != null) {
+            // 计划创建时确定的账户范围快照，与主表/明细同一事务写入；公共入口不得据此之外追加。
+            orderMapper.registerPlanAccount(plan, account);
+        }
+        return saved;
     }
 
     public int lock(long order) {

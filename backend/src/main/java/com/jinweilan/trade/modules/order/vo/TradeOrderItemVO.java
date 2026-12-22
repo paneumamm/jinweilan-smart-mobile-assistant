@@ -17,7 +17,7 @@ public class TradeOrderItemVO {
     private BigDecimal tradeAmount;
     private BigDecimal tradeQuantity;
     private BigDecimal referenceNetValue;
-    private LocalDate netValueDate;
+    private LocalDate referenceNetValueDate;
     private OrderItemStatus status;
 
     public Long getId() { return id; }
@@ -42,8 +42,8 @@ public class TradeOrderItemVO {
     public void setTradeQuantity(BigDecimal tradeQuantity) { this.tradeQuantity = tradeQuantity; }
     public BigDecimal getReferenceNetValue() { return referenceNetValue; }
     public void setReferenceNetValue(BigDecimal referenceNetValue) { this.referenceNetValue = referenceNetValue; }
-    public LocalDate getNetValueDate() { return netValueDate; }
-    public void setNetValueDate(LocalDate netValueDate) { this.netValueDate = netValueDate; }
+    public LocalDate getReferenceNetValueDate() { return referenceNetValueDate; }
+    public void setReferenceNetValueDate(LocalDate referenceNetValueDate) { this.referenceNetValueDate = referenceNetValueDate; }
     public OrderItemStatus getStatus() { return status; }
     public void setStatus(OrderItemStatus status) { this.status = status; }
 }

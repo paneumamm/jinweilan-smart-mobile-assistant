@@ -213,7 +213,7 @@ onMounted(() => {
           <thead>
             <tr>
               <th>交易单编号</th><th>来源</th><th>财富账户</th><th>组合</th>
-              <th>申请总金额（元）</th><th>状态</th><th>创建时间</th><th>操作</th>
+              <th>申请总金额（元）</th><th>状态</th><th>备注 / 驳回原因</th><th>创建时间</th><th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -227,6 +227,11 @@ onMounted(() => {
               <td>{{ o.portfolioName }}</td>
               <td>{{ money(o.totalAmount) }}</td>
               <td><span class="tag" :class="{ neutral: o.status !== 'PENDING' }">{{ statusLabels[o.status] || o.status }}</span></td>
+              <td class="note-cell">
+                <div v-if="o.remark" class="remark-line">{{ o.remark }}</div>
+                <div v-if="o.rejection" class="reason">驳回原因：{{ o.rejection }}</div>
+                <span v-if="!o.remark && !o.rejection" class="muted">—</span>
+              </td>
               <td>{{ time(o.createdAt) }}</td>
               <td>
                 <RouterLink :to="'/trade-order/' + o.id">查看详情</RouterLink>
@@ -260,4 +265,7 @@ onMounted(() => {
 .control[type="datetime-local"]{width:205px}
 .pager{display:flex;justify-content:flex-end;margin-top:18px}
 td button{margin-left:8px}
+.note-cell{white-space:normal;min-width:160px;max-width:240px}
+.remark-line{color:#40546d;overflow-wrap:anywhere}
+.note-cell .reason{font-size:12px;line-height:1.7}
 </style>

@@ -101,3 +101,32 @@ erDiagram
 - V3 对 V2 已有交易单/明细做兼容回填（编号、来源、总金额、幂等键、方向、参考净值/份额、状态）；本机迁移前无历史交易单，回填分支未用真实历史样本验证，见 [Phase 2 日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复迁移 V5/V6（2026-12-22）
+
+已执行的 V3/V4 不修改，新增两个迁移，最高版本 V6；开发库迁移前备份 `.local/pre-fix-v5-v6.sql`，隔离全新库一次应用 V1–V6 成功。
+
+### V5 `rebalance_plan_account` 计划账户范围
+
+```sql
+CREATE TABLE rebalance_plan_account (
+    plan_id CHAR(36) NOT NULL,
+    account_id INT NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (plan_id, account_id),
+    FOREIGN KEY (plan_id) REFERENCES rebalance_plan(id),
+    FOREIGN KEY (account_id) REFERENCES wealth_account(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+- 语义：一个调仓计划创建时实际生成交易单的账户范围快照；复合主键保证同计划同账户只登记一次，外键保证计划/账户真实存在。归 A 协调的订单/计划边界数据，由 `Orders.createInternal` 与主表/明细同一事务插入；`Plans.create`/B `ManualPlans`/C `AccountRebalances→Plans` 经此入口自动登记，不要求其他模块直接写该表。
+- 迁移用 `INSERT ... SELECT DISTINCT plan_id,account_id FROM trade_order WHERE plan_id IS NOT NULL` 回填既有计划实际账户；NULL plan 的建仓/差错单不在范围表。范围用于 `TradeOrderCommandServiceImpl.resolveSource` 限制追加，不能仅凭 portfolio_id 推断。计划/订单失败回滚时范围行一并回滚，无孤立计划或范围行。
+- 未改 `rebalance_plan` 原有列，也未修改 B 的 `manual_portfolio_plan` 或 C 的账户表。B 远程分支自带的 `V3__manual_portfolio_plan.sql` 与本项目已执行 V3 编号冲突，需在集成时重编号为下一个可用版本，详见 ISSUES。
+
+### V6 `trade_item.reference_net_value_date`
+
+- `ALTER TABLE trade_item ADD COLUMN reference_net_value_date DATE NULL AFTER reference_net_value;`
+- 含义：创建明细时目标基金 `fund.net_value` 快照所对应的 `fund.net_value_date`，由公共命令与旧 `Orders.createInternal` 同时保存。`reference_net_value` 继续为 DECIMAL(12,4) NOT NULL；新增日期可空仅用于 V6 前既有历史：无法确认当时日期，保持 NULL 不追溯回填，接口返回 null，前端显示“未知”。新创建若基金数据日期为空也按未知处理。
+- 查询明细从 `trade_item.reference_net_value_date` 读取，不再从 `fund.net_value_date` 当前值读取；基金后续更新净值/日期不影响历史订单。精度/金额/份额/权重规则未变。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

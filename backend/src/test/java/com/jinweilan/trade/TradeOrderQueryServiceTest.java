@@ -188,11 +188,13 @@ class TradeOrderQueryServiceTest {
         f.portfolioPlan = UUID.randomUUID().toString();
         db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?,?,?,?)",
                 f.portfolioPlan, "PORTFOLIO", 1, "advisor");
+        db.update("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (?,?)", f.portfolioPlan, 104);
         f.ids.add(commands.createOrder(request(OrderSourceType.PORTFOLIO_REBALANCE, f.portfolioPlan, 104,
                 f.portfolioPlan, "组合调仓", List.of(subscribe("F01", "50.00")))).orderId());
         f.accountPlan = UUID.randomUUID().toString();
         db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?,?,?,?)",
                 f.accountPlan, "ACCOUNT", 101, "advisor");
+        db.update("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (?,?)", f.accountPlan, 101);
         f.ids.add(commands.createOrder(request(OrderSourceType.ACCOUNT_REBALANCE, f.accountPlan, 101,
                 f.accountPlan, "账户调仓", List.of(convert("F02", "F05", "250.50")))).orderId());
         f.ids.add(commands.createOrder(request(OrderSourceType.OPEN, "OPEN-SRC-OTHER", 102, "query-open-2",

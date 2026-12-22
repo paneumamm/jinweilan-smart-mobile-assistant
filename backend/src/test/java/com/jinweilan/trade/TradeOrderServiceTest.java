@@ -98,6 +98,7 @@ class TradeOrderServiceTest {
         String planId = UUID.randomUUID().toString();
         db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?,?,?,?)",
                 planId, "ACCOUNT", 101, "advisor");
+        db.update("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (?,?)", planId, 101);
         TradeOrderCreatedResult result = commands.createOrder(request(OrderSourceType.ACCOUNT_REBALANCE, planId,
                 101, "idem-multi-001", "多明细", List.of(subscribe("F01", "100.00"), convert("F02", "F05", "250.50"))));
 
@@ -148,6 +149,8 @@ class TradeOrderServiceTest {
         String planId = UUID.randomUUID().toString();
         db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?,?,?,?)",
                 planId, "PORTFOLIO", 1, "advisor");
+        db.update("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (?,?)", planId, 104);
+        db.update("INSERT INTO rebalance_plan_account(plan_id,account_id) VALUES (?,?)", planId, 101);
         TradeOrderCreatedResult first = commands.createOrder(request(OrderSourceType.PORTFOLIO_REBALANCE, planId,
                 104, planId, "组合一", List.of(subscribe("F01", "50.00"))));
         TradeOrderCreatedResult second = commands.createOrder(request(OrderSourceType.PORTFOLIO_REBALANCE, planId,

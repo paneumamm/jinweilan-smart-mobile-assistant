@@ -105,6 +105,7 @@ watch(() => route.params.id, raw => {
         <div><span>操作人</span><b>{{ order.createdBy }}</b></div>
         <div><span>创建时间</span><b>{{ time(order.createdAt) }}</b></div>
         <div><span>最后更新</span><b>{{ time(order.updatedAt) }}</b></div>
+        <div class="wide"><span>驳回原因</span><b :class="{ 'reject-text': order.rejection }">{{ order.rejection || '—' }}</b></div>
         <div class="wide"><span>备注</span><b>{{ order.remark || '—' }}</b></div>
       </div>
 
@@ -128,7 +129,7 @@ watch(() => route.params.id, raw => {
               <td>{{ item.fundName }} · {{ item.fundCode }} <small>{{ item.fundCategory }}</small></td>
               <td>{{ money(item.tradeAmount) }}</td>
               <td>{{ nav(item.referenceNetValue) }}</td>
-              <td>{{ item.netValueDate }}</td>
+              <td>{{ item.referenceNetValueDate || '未知' }}</td>
               <td>{{ quantity(item.tradeQuantity) }}</td>
               <td>{{ label(statusLabels, item.status) }}</td>
             </tr>
@@ -136,7 +137,7 @@ watch(() => route.params.id, raw => {
         </table>
       </div>
       <p v-else class="empty">该交易单暂无明细</p>
-      <p class="hint">参考净值取创建时基金基础数据的模拟净值快照；参考份额按申请金额 ÷ 参考净值保留 4 位小数四舍五入，仅作教学参考，不代表真实份额确认。</p>
+      <p class="hint">参考净值及净值日期取创建时基金基础数据的模拟快照，后续净值更新不回写历史明细；历史日期无法确认时显示“未知”。参考份额按申请金额 ÷ 参考净值保留 4 位小数四舍五入，仅作教学参考，不代表真实份额确认。</p>
 
       <h3>操作记录 <small>沿用 Phase 1 既有日志</small></h3>
       <p v-if="logsLoading" class="muted">正在加载操作记录…</p>
@@ -170,5 +171,6 @@ h3:before{content:"";width:3px;height:14px;background:var(--green)}
 .facts span{color:#75849a;flex:none}
 .facts b{font-weight:500;color:#263b58;overflow-wrap:anywhere}
 .facts .wide{grid-column:1/-1}
+.facts b.reject-text{color:#cf4c3c}
 .hint{color:#75849a;font-size:12px;margin-top:10px}
 </style>

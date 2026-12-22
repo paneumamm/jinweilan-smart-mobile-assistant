@@ -8,6 +8,7 @@ import com.jinweilan.trade.modules.order.enums.OrderItemStatus;
 import com.jinweilan.trade.modules.order.enums.TradeDirection;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * 交易单明细，对应既有 trade_item 表。
@@ -25,6 +26,7 @@ public class TradeOrderItem {
     private TradeDirection tradeDirection;
     private BigDecimal tradeQuantity;
     private BigDecimal referenceNetValue;
+    private LocalDate referenceNetValueDate;
     private OrderItemStatus itemStatus;
     private Instant createdAt;
     private Instant updatedAt;
@@ -45,6 +47,8 @@ public class TradeOrderItem {
     public void setTradeQuantity(BigDecimal tradeQuantity) { this.tradeQuantity = tradeQuantity; }
     public BigDecimal getReferenceNetValue() { return referenceNetValue; }
     public void setReferenceNetValue(BigDecimal referenceNetValue) { this.referenceNetValue = referenceNetValue; }
+    public LocalDate getReferenceNetValueDate() { return referenceNetValueDate; }
+    public void setReferenceNetValueDate(LocalDate referenceNetValueDate) { this.referenceNetValueDate = referenceNetValueDate; }
     public OrderItemStatus getItemStatus() { return itemStatus; }
     public void setItemStatus(OrderItemStatus itemStatus) { this.itemStatus = itemStatus; }
     public Instant getCreatedAt() { return createdAt; }

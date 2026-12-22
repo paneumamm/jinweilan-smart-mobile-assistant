@@ -47,3 +47,18 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 |P2-08|阶段验收|负责人确认公共契约、基金归属、共享链路与文档|P0|负责人|P2-01..07|REVIEW|等待验收与 Phase 3 指令；本表不替代负责人签字|
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复任务 · 2026-12-22
+
+依据 `D:\learn\实训\command\A-交易单管理.md`，基线 `cbfaadd`，在 `feature/trade-order` 完成；阶段审查/集成状态 `REVIEW`。
+
+|编号|模块|任务|优先级|负责人|依赖|状态|验收证据|
+|---|---|---|---|---|---|---|---|
+|P2F-01|交易单/基金|抽取统一 FundTradeValidator 接入新旧制单与执行前复核|P1|成员 A|P2-04|DONE|FundTradeRestrictionIntegrationTest 5 项、全量回归|
+|P2F-02|数据库/计划|V5 计划账户范围表、登记/回填、resolveSource 限制越范围追加|P1|成员 A|P2-04|DONE|TradePlanScopeApiTest；同请求重试原两单|
+|P2F-03|数据库/查询|V6 明细参考净值日期快照，XML 从明细读取，未知返 null/显示未知|P2|成员 A|P2-03|DONE|TradeOrderHistoryIntegrationTest 3 项、Chrome|
+|P2F-04|查询/页面|列表/详情独立 rejection、保留原文备注；交易员既有驳回页面验证|P2|成员 A|P2-05、P2-06|DONE|TradeOrderApiTest 新用例、Chrome 实际驳回→投顾刷新|
+|P2F-05|测试/文档|隔离全量后端 45 项、前端构建、双角色页面、Pan 签名日志/契约/问题|P0|成员 A|P2F-01..04|DONE|见 2026-12-22-review-fixes 日志与 TEST_REPORT|
+|P2F-06|集成|B/C 接口确认、B V3 迁移重编号、C 接入后三方联调与 PR 审查合并|P0|成员 A/B/C/负责人|P2F-01..05|REVIEW/BLOCKED|I16/I17/I18；不在本分支擅自合并，待协作与授权|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

@@ -68,3 +68,17 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 跨模块调用遵循 Java Service / DTO，不直接访问其他模块 Mapper。新代码不要求其他模块同时迁移到 MyBatis-Plus；完整证据与遗留见 [Phase 2 独立日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
 
 > 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复后的职责补充（2026-12-22）
+
+|范围|职责/边界|
+|---|---|
+|`order`（A）|新增 `FundTradeValidator` 统一基金申赎/有效状态校验并服务旧适配层、公共命令与执行前复核；`Orders.createInternal` 仍是计划/账户/差错旧入口的统一写入口，负责 V6 快照与 V5 范围登记；`TradeOrderListVO/TradeOrderItemVO` 增加 rejection/referenceNetValueDate。A 不修改 B/C 的匹配/调仓算法或 D 的差错校验规则。|
+|`rebalance_plan_account`（A 协调）|计划创建时实际账户范围快照，由 `Orders.createInternal` 同一事务登记；`TradeOrderCommandServiceImpl.resolveSource` 消费以禁止越范围追加。B 的 `Plans/ManualPlans` 与 C 的 `AccountRebalances` 继续走既有调用，不直接写该表；B/C 在各自分支 rebase 后自动生效。|
+|`settlement`（D 主责，A 协调）|`Decisions.decide` 在提交网关前调用 A 的 `FundTradeValidator` 复核当前状态；仅新增保护点，不改变网关场景、交割或记账归属。需 D 在合并联调时复核此共享链路。|
+|`fund`（A 公共）|`FundQueryService` 契约保持，供 C 后续替换旧 `fund/Funds`；C 负责其账户侧接入与测试，A 未跨分支修改。B 远程 V3 迁移编号冲突待集成协调。|
+|`frontend`|交易单列表/详情只增展示 rejection、referenceNetValueDate（null 显示未知）与原备注保留；其他模块页面未改。|
+
+详见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
