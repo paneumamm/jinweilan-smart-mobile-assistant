@@ -45,3 +45,17 @@
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:49:43 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
+
+## Phase 2 基础能力（2026-12-21）
+
+交易单管理已补齐基础数据与公共服务：基金基础数据只读服务（风险等级、模拟净值/日期、有效与申赎状态、可重复的 dev 教学目录）、`POST/GET /api/orders` 与 `GET /api/orders/{id}`、`TradeOrderCommandService`/`TradeOrderQueryService`、数据库 V3/V4。`/trade-order` 现在展示真实后端分页列表（编号、来源、账户、组合、金额、状态、时间），支持编号/来源/账户/状态/创建时间筛选与重置，详情页展示逐笔基金、方向、申请金额/参考份额估算和既有操作记录；交易员可见的“一键下单/驳回”仍沿用 Phase 1 模拟入口，完整状态机留 Phase 4。原组合/账户调仓、交割、差错与其他页面不变。
+
+启动仍使用 `.\scripts\start-backend.ps1` 与 `.\scripts\start-frontend.ps1`；隔离后端测试为 `.\scripts\test-backend.ps1`。开发前请先备份；已有开发库启动时由 Flyway 自动增量到 V4，仅 dev 且非 prod 的教学目录 upsert 不会进入生产。接口契约见 [API_CONTRACT.md](docs/api/API_CONTRACT.md)，本阶段记录见 [Phase 2 日志](docs/development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
+
+> 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 交易单审查修复（2026-12-22）
+
+交易单管理按审查意见补齐：所有直接制单、组合/账户调仓、差错重发及交易员执行前复核共用基金有效/可申购/可赎回限制；组合计划用 `rebalance_plan_account` 固定创建时账户范围，原计划不能给范围外账户追加订单；明细保存参考净值日期快照，基金后续改净值/日期不回写历史，旧历史无日期显示“未知”；列表和详情独立展示交易员驳回原因原文并保留原备注。数据库由 Flyway 自动增量到 V6。说明与验证见 [审查修复日志](docs/development/logs/trade-order/2026-12-22-review-fixes.md)、[接口契约](docs/api/API_CONTRACT.md)、[测试报告](docs/testing/TEST_REPORT.md)。B 手动作业迁移编号与 C 旧基金查询接入需按日志/台账协调后再合并联调。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

@@ -14,7 +14,11 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: () => import('../views/dashboard/Home.vue'), meta: { title: '工作台' } },
-    ...entries.map(({ path, title, desc }) => ({
+    { path: '/trade-order', meta: { title: '交易单管理', desc: '分页查询交易单并进入详情，查看来源、状态与基金明细。' },
+      component: () => import('../views/trade-order/TradeOrderList.vue') },
+    { path: '/trade-order/:id(\\d+)', meta: { title: '交易单详情' },
+      component: () => import('../views/trade-order/TradeOrderDetail.vue') },
+    ...entries.filter(entry => entry.path !== '/trade-order').map(({ path, title, desc }) => ({
       path, meta: { title, desc }, component: () => import('../views/Trading.vue')
     })),
     { path: '/login', redirect: '/login/advisor' },
