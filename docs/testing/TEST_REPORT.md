@@ -57,3 +57,62 @@
 前端 npm.cmd run build 通过。scripts/test-backend.ps1 执行 9 项测试，全部通过。Chrome 验证双角色登录、错误密码 401、身份选错提示、工作台和五个业务入口、账户数量 4/2/0/2、制单范围 101 和 104、交易员无制单按钮。390 像素宽度下主体无水平溢出。开发库仅作浏览及取消确认，未在新版页面实际提交交易。
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
+
+## 成员 D · Phase 2 验收 · 2026-12-21
+
+|范围|结论|执行及证据|
+|---|---|---|
+|后端构建与测试|通过|JDK 21.0.13.1 + Maven 3.9.11 执行 `mvn verify`：BUILD SUCCESS；19 项测试全部通过，0 失败、0 错误、0 跳过（AllocationTest 2、HealthTest 5、ModuleQueryTest 9、QueryEndpointsTest 1、WorkflowTest 2）|
+|查询接口集成|通过|`QueryEndpointsTest`：独立 `jinweilan_test` MySQL 8.4.10 空库经 Flyway 迁移，MockMvc 走通 104 部分成功 → 失败交割分页/详情 → 未重发筛选 → F06 替代候选 → POST 重发 → 重发历史/已重发筛选；未认证 401、非法分页 400、缺失差错 404 均符合预期|
+|单元逻辑|通过|`ModuleQueryTest` 9 项：分页校验、空结果短路、详情 404、失败筛选状态映射、非法状态 400、替代基金仅对失败交割、替代候选排除来源与目标、重发状态映射|
+|前端|通过|`npm ci --no-audit --no-fund` 安装 102 个包；`npm run build`（vue-tsc --noEmit && vite build）通过，产出 Settlement、Correction 独立页面构建物|
+|数据|通过|无新增迁移；V2 结构直接复用，测试库 Flyway 迁移正常|
+
+验证环境备注：本次使用临时隔离 MySQL 8.4.10（127.0.0.1:3306，`jinweilan_test`）运行集成测试，未连接或写入开发库；前端依赖安装与构建通过。未验证项：新页面的浏览器人工操作、日期范围筛选、生产部署及长期并发。阶段以 [Phase 2 开发日志](../development/logs/settlement-correction/2026-12-21-phase2.md) 为准。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 09:05:00 +08:00
+
+> 合并处理签名：lcy13　|　修改时间：2026-12-21 09:06:20 +08:00
+
+## 成员 D · Phase 3 联调测试数据与回执验收 · 2026-12-21
+
+|范围|结论|执行及证据|
+|---|---|---|
+|测试数据|通过|新增 `backend/src/test/resources/phase3/receipt-fixtures.sql`，准备账户 901/902/903/904/905 与组合 9/10 的隔离夹具；测试事务结束回滚，不接触开发库|
+|模拟回执|通过|`Phase3RebalanceContractTest` 覆盖 `SUCCESS`、`FAIL`、`PARTIAL`、`TIMEOUT`，核对 `SIM-<itemId>`、执行金额、失败原因与未入账行为|
+|金额与失败交易|通过|1.01 元建仓分 0.50/0.51；组合调仓只选 902 并保留 201.01 元总值；903 部分成功 3500.00/失败 0.00；905 全失败 0.00 且持仓不变；失败交割可由交割与差错查询接口读到|
+|异常与幂等|通过|未认证 401、角色不符 403、非法参数 400、权重合计非 1/待处理单冲突 409、同 requestId 重放返回同单；TIMEOUT 保持 PENDING 且不写交割|
+|后端全量|通过|临时隔离 MySQL 8.4.10（`jinweilan_test`）执行 `mvn verify`：BUILD SUCCESS；27 项测试全部通过，0 失败、0 错误、0 跳过（新增 Phase3 8 项）|
+|缺陷修复|通过|发现非法 `scenario` 枚举原先因 `HttpMessageNotReadableException` 返回 500；修改 `common/exception/ApiErrors` 映射为 400/40000 后复测通过；未改调仓算法|
+
+验证环境备注：使用临时隔离 MySQL 8.4.10（127.0.0.1:3306，`jinweilan_test`），未连接或写入开发库；前端无改动。测试数据与回执约定见 [Phase 3 测试数据](PHASE3_TEST_DATA.md)，阶段以 [Phase 3 开发日志](../development/logs/settlement-correction/2026-12-21-phase3.md) 为准。未验证真实外部网关、异步回执/重复回报、生产部署及长期并发。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 09:33:39 +08:00
+
+## 成员 D · Phase 4–7 回执适配与闭环验收 · 2026-12-21
+
+|范围|结论|执行及证据|
+|---|---|---|
+|回执适配与幂等|通过|新增 `SettlementReceipts` 与 `SettlementItem`，`Decisions` 经网关查询后统一交割；`SettlementReceiptsTest` 8 项覆盖幂等重放、冲突、金额/原因校验、同批合并、缺项拒绝、部分成功和终态保护|
+|契约与事务|通过|`Phase4ReceiptContractTest` 6 项（隔离 MySQL）：幂等重放与重复决策、缺项回滚后重试、非法/冲突回执、驳回单无交割、部分成功失败腿保留、再次失败多轮重发与历史保留|
+|闭环回归|通过|全量 `mvn verify`：BUILD SUCCESS，41 项测试通过，0 失败、0 错误、0 跳过；详见 [Phase 4 日志](../development/logs/settlement-correction/2026-12-21-phase4.md) 与 [Phase 5–7 日志](../development/logs/settlement-correction/2026-12-21-phase5-7.md)|
+|前端|通过|`npm run build`（vue-tsc --noEmit && vite build）通过；Settlement/Correction 页面完善类别筛选、重置按钮和提示文案|
+|交付文档|通过|模块文档、进度、任务、问题、决策、测试报告与个人报告已更新/生成；未执行 git commit 或 push|
+|未验证项|未验证|完整浏览器人工回归、真实外部网关、异步回执/冲正、长期并发及 I02/I03 待确认边界未纳入已通过证据|
+
+验证环境备注：后端测试使用临时隔离 MySQL 8.4.10（127.0.0.1:3306，`jinweilan_test`），未连接或写入开发库；Mockito 运行使用本机临时目录和自附加参数；前端依赖安装与构建完成。个人报告输出为工作区根目录 `个人报告-刘城岳-交割与差错处理.docx`（由模板填写生成，格式与占位检查完成）。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 12:28:48 +08:00
+
+## 代码复核与分页偏移缺陷修复复验 · 2026-12-22
+
+|范围|结论|执行及证据|
+|---|---|---|
+|静态复核|发现并修复|交割与差错重发历史查询的 `OFFSET` 使用 `int` 乘法，`page=Integer.MAX_VALUE, size=100` 时溢出为负数；两处仓库统一改为 `(long)` 乘法|
+|回归测试|通过|新增 `PaginationOffsetTest` 2 项，校验最大页码下交割与差错查询均传入 `214748364600L` 偏移量|
+|后端全量|通过|使用隔离 MySQL 8.4.10（`jinweilan_test`）执行 `mvn verify`：BUILD SUCCESS，43 项测试通过，0 失败、0 错误、0 跳过；含 `PaginationOffsetTest` 2 项|
+|前端构建|通过|`npm run build`（`vue-tsc --noEmit && vite build`）通过，1681 个模块完成构建|
+
+验证环境备注：后端测试使用临时隔离 MySQL 8.4.10（127.0.0.1:3306，`jinweilan_test`），未连接或写入开发库；临时 MySQL 实例在验证后停止并清理。前端构建使用本机 Node/npm，未修改依赖锁文件。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-22 18:52:34 +08:00

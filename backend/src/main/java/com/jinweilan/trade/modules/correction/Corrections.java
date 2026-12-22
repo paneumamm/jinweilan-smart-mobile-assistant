@@ -13,10 +13,12 @@ public class Corrections {
     private final JdbcTemplate db;
     private final Orders orders;
     private final Accounts accounts;
-    public Corrections(JdbcTemplate db,Orders orders,Accounts accounts) {
+    private final CorrectionRepository records;
+    public Corrections(JdbcTemplate db,Orders orders,Accounts accounts,CorrectionRepository records) {
         this.db=db;
         this.orders=orders;
         this.accounts=accounts;
+        this.records=records;
     }
 
     @Transactional
@@ -43,7 +45,7 @@ public class Corrections {
         Leg leg=db.queryForObject("SELECT source_code,amount FROM trade_item WHERE id=?",
                 (rs,i)->new Leg(rs.getString(1),target,rs.getBigDecimal(2)),item);
         long order=orders.create(account,null,"CORRECTION",List.of(leg),actor);
-        db.update("INSERT INTO correction_record VALUES (?,?,?)",settlement,order,actor);
+        records.insert(settlement,order,actor);
         return order;
     }
 }

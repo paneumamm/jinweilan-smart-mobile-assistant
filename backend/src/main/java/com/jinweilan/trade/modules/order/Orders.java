@@ -32,6 +32,16 @@ public class Orders {
         return ids.getFirst();
     }
 
+    public record OrderState(int accountId, String status) {}
+
+    /** 锁定任意状态的交易单，供回执幂等接收核对当前结果。 */
+    public OrderState lockForResult(long order) {
+        var states = db.query("SELECT account_id,status FROM trade_order WHERE id=? FOR UPDATE",
+                (rs, row) -> new OrderState(rs.getInt("account_id"), rs.getString("status")), order);
+        require(!states.isEmpty(), "交易单不存在");
+        return states.getFirst();
+    }
+
     public void finish(long order, String actor, String status, String reason) {
         require(db.update("UPDATE trade_order SET status=?,rejection=? WHERE id=? AND status='PENDING'",
                 status,reason,order)==1,"交易单状态冲突");

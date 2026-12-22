@@ -17,6 +17,9 @@ public class ApiErrors {
         if (exception instanceof org.springframework.dao.DuplicateKeyException) {
             return ResponseEntity.status(409).body(ApiResponse.error(40900, "已处理，请刷新"));
         }
+        if (exception instanceof org.springframework.http.converter.HttpMessageNotReadableException) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(40000, "请求无效"));
+        }
         if (exception instanceof org.springframework.web.server.ResponseStatusException e && e.getReason()!=null
                 && (e.getStatusCode().value()==409 || e.getStatusCode().value()==401)) {
             int code = e.getStatusCode().value();

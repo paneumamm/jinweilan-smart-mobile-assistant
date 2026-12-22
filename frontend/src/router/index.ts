@@ -15,7 +15,12 @@ const router = createRouter({
   routes: [
     { path: '/', component: () => import('../views/dashboard/Home.vue'), meta: { title: '工作台' } },
     ...entries.map(({ path, title, desc }) => ({
-      path, meta: { title, desc }, component: () => import('../views/Trading.vue')
+      path, meta: { title, desc },
+      component: path === '/settlement'
+        ? () => import('../views/Settlement.vue')
+        : path === '/correction'
+          ? () => import('../views/Correction.vue')
+          : () => import('../views/Trading.vue')
     })),
     { path: '/login', redirect: '/login/advisor' },
     { path: '/login/:role(advisor|trader)', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
