@@ -11,6 +11,13 @@ public class Portfolios {
     private final JdbcTemplate db;
     public Portfolios(JdbcTemplate db) { this.db=db; }
 
+    public void replaceWeights(int portfolio, Map<String, BigDecimal> weights) {
+        db.update("DELETE FROM portfolio_component WHERE portfolio_id=?", portfolio);
+        weights.forEach((code, weight) -> db.update(
+                "INSERT INTO portfolio_component(portfolio_id,fund_code,weight) VALUES (?,?,?)",
+                portfolio, code, weight));
+    }
+
     public Allocation snapshot(int account) {
         var holdings = new TreeMap<String,BigDecimal>();
         var weights = new TreeMap<String,BigDecimal>();

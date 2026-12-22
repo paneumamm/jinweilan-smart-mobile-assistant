@@ -34,6 +34,13 @@ TradingGateway.submitOrder 接受 orderId 和场景，返回教学回执。query
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:46:17 +08:00
 
+## 手动调仓（投顾）
+
+- POST /api/portfolio-plans/preview 接收必填 portfolio（正整数）、original 和 weights（基金代码到十进制比例的映射，分别为原配置和目标配置）。比例大于 0 且不超过 1，最多 10 位小数，合计为 1，删除的基金省略。返回 rows（account、cash、before、after、trades）、excluded（排除账号数组）和 previewHash。金额为元，trades 沿用原转换明细。
+- POST /api/portfolio-plans 接收必填 draft（完整预览请求）、previewHash 和 requestId（UUID），返回交易单编号数组。原请求重放返回原单号。持仓或配置过期、存在待处理订单、无可制单账户等业务冲突返回 409。旧 POST /api/plans 仍可按当前标准制单。
+
+> 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00
+
 ## Phase 2 公共服务与交易单查询接口（已实现）
 
 2026-12-21 落地。归属：成员 A 提供并维护 `FundQueryService`、`TradeOrderCommandService`、`TradeOrderQueryService` 及 `TradeOrderController`；消费方为 B/C/D 与 A 的创建校验/页面。模块内部优先通过 Java Service 调用，HTTP 查询接口用于基础页面和最小闭环。以下新接口均已由真实隔离 MySQL 的 `TradeOrderServiceTest`/`TradeOrderQueryServiceTest`/`TradeOrderApiTest` 覆盖，整体结果见 [Phase 2 日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
@@ -197,6 +204,8 @@ Content-Type: application/json
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
 
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
+
 ## Phase 3 计划制单增量契约（2026-12-22，已实现自测、待审查）
 
 本节为最新增量，前文保留；核心实现 `TradeOrderAssembler`、`TradeOrderCommandService.createPlanOrders`。**无新增/变更 HTTP 路径或响应格式**，`POST /api/plans` 仍返回 `ApiResponse<List<Long>>` 订单 ID 数组，只把实际持久化委托给统一原子服务。新受限入口仅供计划模块 Java 调用，普通 HTTP `/api/orders` 不提供登记/扩展范围，仍拒绝 CORRECTION。
@@ -247,3 +256,5 @@ public record PlanOrderBatchResult(String planId, PlanScope scope, int subjectId
 - 最小可运行 Java 示例、T01–T09 逐项请求/返回/数据库计数见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)；HTTP 现有 `/api/plans` 示例仍 `{"scope":"PORTFOLIO","subject":1,"requestId":"<UUID>"}`，成功 `data:[1,2]`，相同 body 重试返回同数组。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
