@@ -59,3 +59,16 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [审查修复日志](logs/trade-order/2026-12-22-review-fixes.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 调仓交易单创建与联调 · 2026-12-22
+
+状态：**REVIEW（实现/自测/隔离模拟完成，待负责人审查与授权交付）**。A 工作区改动未提交/推送，PR #2 仍 open@be3d99e；不宣称 develop 已联调或阶段验收完成。
+
+|范围|状态|成果/证据|
+|---|---|---|
+|A 单分支订单侧|REVIEW|TradeOrderAssembler 唯一装配规则，公共单笔/计划批次/旧 Orders 适配共用；新增原子 createPlanOrders；Plans.create 保留算法委托统一服务；归属/范围/历史指纹/终态追加保护补齐|
+|A 后端/前端验证|DONE（自测）|官方 scripts/test-backend.ps1：51通过/0失败错误跳过；npm ci + npm run build通过；全新隔离库V1–V6+Chrome投顾真实UI提交计划→双角色列表/详情→基金更新后历史快照不变|
+|A/B/C 隔离副本模拟|DONE（仅模拟）|B685bc97+C f8df1a3 合并临时副本，B V3→V7，59后端通过（含B手动作业真实测试、C并发4）、前端构建1687 modules通过；临时副本/验收库已清理，非develop联调|
+|真实 develop/PR交付|BLOCKED/待授权|PR#2未合并；按指令未提交/推送/建PR/合并。T01/T03–T09 A有证据，T02仅模拟副本真实B路径通过；详见 Phase 3 日志|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

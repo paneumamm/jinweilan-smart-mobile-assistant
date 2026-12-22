@@ -82,3 +82,16 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 详见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 模块协作补充（2026-12-22）
+
+|模块/层|职责|
+|---|---|
+|`order`（A）|`TradeOrderAssembler` 统一装配、`TradeOrderCommandServiceImpl.createPlanOrders` 原子计划批次、`TradeOrderCommandService` 新方法；`Orders` 为旧调用适配；继续拥有订单/明细/范围/幂等/快照/CREATE 日志，不计算调仓方案、不调用网关。|
+|`portfolio_rebalance/Plans`（B/C 共用，A 集成适配）|保留原账户锁/匹配/Allocation/响应；删除自行写计划和逐户旧调用，委托订单服务原子计划制单。B `ManualPlans` 原样调用旧 Orders 可过渡；C `AccountRebalances` 经 Plans 自动统一，C 仍负责其查询与后续 FundQueryService 接入。|
+|`settlement`/`correction`（D）|不改 D 文件；`Decisions` 执行前基金复核/状态流与 `Corrections→Orders.createCorrection` 仅回归，通用 HTTP 继续拒绝 CORRECTION。|
+|数据库|Phase 3 无新增迁移；V5 范围表/实际计划写入现在由统一批次服务维护；模拟合并 B 的 V3 manual 需重编号 V7，非 A 分支改动。|
+
+更细的 T01–T09、跨分支模拟结果见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

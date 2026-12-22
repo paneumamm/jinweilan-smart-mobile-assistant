@@ -81,3 +81,27 @@ P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [
 - 实际测试：后端隔离 MySQL **45/45 通过**（新增 `FundTradeRestrictionIntegrationTest` 5、`TradePlanScopeApiTest` 1、`TradeOrderHistoryIntegrationTest` 3，`TradeOrderApiTest` 增至 4 并覆盖 rejection/remark），前端构建通过，Chrome 双角色实测历史日期、未知日期、交易员页面驳回与投顾刷新显示原文。完整命令、证据、未验证项与 B/C 集成注意事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3：调仓交易单创建与联调（2026-12-22，待审查）
+
+状态：代码、自测、A/C/B 隔离副本模拟与文档已完成，**待负责人审查**；按指令未提交/推送/创建 PR，不宣称阶段验收或 develop 集成完成。
+
+### 统一入口与职责
+
+- `TradeOrderCommandService` 保留 `createOrder(CreateTradeOrderRequest)`，新增受限的 `createPlanOrders(CreatePlanOrdersRequest)`。后者由计划模块完成账户锁定、匹配/选户/金额明细计算后调用；订单模块不重算调仓方案，只统一校验来源/归属/基金/金额、保存快照/幂等、原子写入计划、实际账户范围、主表/明细/CREATE 日志。普通 HTTP `/api/orders` 不能登记或扩展计划范围，`CORRECTION` 仍只走 D 的专用重发。
+- `TradeOrderAssembler` 是唯一装配规则：新请求与旧 `Leg` 都规范化为 `NormalizedItem`，共享金额两位小数正数/上限、金额总计、基金交易限制、参考净值/日期/四位估算份额、幂等指纹、实体构造；`TradeOrderWriter` 统一主表/明细/日志持久化。`TradeOrderCommandServiceImpl.createOrder`、`Plans→createPlanOrders` 和旧 `Orders.createInternal` 均复用，不再两套独立规则。
+- `Plans.create` 保留原签名、返回订单 ID 数组、组合匹配/Allocation 选户和单户规则；仅把已定提案交给 `createPlanOrders` 原子落库，不再自行插计划/逐户旧调用。PORTFOLIO→`PORTFOLIO_REBALANCE/REBALANCE`；ACCOUNT 调仓→`ACCOUNT_REBALANCE/REBALANCE`；ACCOUNT 现金建仓保留 `kind=OPEN/source_type=OPEN/plan_id` 关联、仍按 requestId 重放。
+- B `ManualPlans` 仍可调用旧 `Orders.create`（签名/ID 返回保持）经同一装配器/写入器过渡；B 匹配与手动算法原样、模拟合并真实路径通过。C `AccountRebalances→Plans.create` 自动走统一计划服务；C 旧 `fund/Funds` 清理仍由 C 负责。D `Corrections.resend→Orders.createCorrection`、`correction_record`、`Decisions` 执行前复核保持兼容。
+
+### 事务、锁、幂等与首次制单
+
+- 新计划批次最外层 `READ_COMMITTED`：先校验草案、按账户 ID 升序 `FOR UPDATE` 锁账户；锁定读 plan；重放直接返回原单（即使原单已完成/驳回），不按最新持仓重选/不追加。首次先完成全批金额/基金/快照校验及所有账户锁定读 PENDING 检查，再同一事务写 `rebalance_plan`→`rebalance_plan_account`→逐户主表/明细/日志；任一异常整批回滚无孤立计划/范围/订单/日志，修正后可重试。普通单户/组合最终都由计划模块先锁定/选户；新服务内部全部用锁定读，兼容外层实际 RR（如 C `AccountRebalances` 的事务）。
+- 计划键/UUID 按 `(accountId,idempotencyKey)` 作用域供各户共用并可重放；已完成/驳回原计划换新键追加同账户仍 409，新 requestId 按独立计划重新匹配；历史无 `idempotency_hash` 的订单按已持久化来源/明细重建指纹，同内容重放、异内容 409，不重复写单。通用命令并发同键同内容原单、同键异内容 409、同账户不同键仅一单 PENDING、不同账户可共用同键。
+- 创建仅到 PENDING，不调用网关、不改现金/持仓、不写 settlement/correction_record；响应/来源/字段完整说明与 B/C Java 调用示例见 [API_CONTRACT.md](../api/API_CONTRACT.md) 与 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+### 查询/页面与验收
+
+- 列表/详情/API 复用 Phase 2 字段与页面，已可核对来源类型/计划 UUID、账户/组合、总额、方向/金额/参考净值日期/估算份额/状态、历史未知日期和驳回原因；Phase 3 无前端源码改动。Chrome 投顾真实页面从组合调仓提交计划生成 #1/#2，双角色刷新列表/详情；基金改净值/日期后历史快照仍显示原值。
+- A 单分支官方 `scripts/test-backend.ps1`：**51/51 通过**（含新增 Phase3PlanOrderIntegrationTest 4、Phase3PlanAtomicityTest 1，并发测试增至4）；`npm ci`/`npm run build` 通过（1681 modules）。隔离副本模拟合并 B `685bc97`、C `f8df1a3`（草案提交 `2bdcf84`）：后端 **59/59 通过**、前端构建通过（1687 modules）；副本中 B V3 迁移重编号 V7，仅模拟不写入组员分支。T01–T09 逐项结果/数据库断言/未验证见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)、[测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

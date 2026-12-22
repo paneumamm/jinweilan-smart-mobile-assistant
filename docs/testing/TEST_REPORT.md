@@ -102,3 +102,28 @@
 未验证/待协作：未与 B/C 直接通信，只核对远程提交并写入契约/集成建议；B/C 分支未合并，本分支未执行三方联调。**B 远程 V3 手动作业迁移与 A 已执行 V3 冲突**，需先审 A 再让 B 重编号（I16）；**C 仍用旧 Funds 并断言6只基金**，应由 C 接入公共 FundQueryService/9只并复测（I17）；执行复核与基金状态更新的极端并发未单独压测（I18）。仅功能/构建验证，非容量压测或生产验收。未直接推 develop/main、未经授权不合并 PR；本轮功能提交与 PR 状态见交付汇报。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 调仓交易单创建与联调 · 自测报告（2026-12-22，待审查）
+
+仅记录实际执行结果；A 单分支与隔离副本模拟分开，均不等于 develop 已联调或负责人验收。完整 T01–T09 请求/返回/数据库断言见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+|范围|实际结论|执行及证据|
+|---|---|---|
+|A 后端全量（官方脚本）|通过|重置隔离 `jinweilan_test` 空库后仓库根执行 `.\scripts\test-backend.ps1`，退出码0；Flyway V1–V6全部成功；`Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。含新增 Phase3PlanOrderIntegrationTest 4、Phase3PlanAtomicityTest 1，TradeOrderConcurrencyTest 由3增至4、TradePlanScopeApiTest 补401/403；其余2+5+5+5+4+4+3+4+1+5+5+1+2分布见日志|
+|T01 标准组合计划/重放/范围|通过 A|真实隔离 MySQL无测试事务：101/104各一单、计划1/范围2/明细3/日志2；总额2500/4500、快照1.2356/2026-12-18/2023.3085；同requestId返回原IDs计数不变；追加102/103均409且无新行；现金持仓前后相同|
+|T02 B 手动路径|通过（仅隔离副本模拟）|合并 B685bc97 临时副本真实 `WorkflowTest.manualPortfolioChange`、`staleManualPreview` 通过；预览只选101/104、确认/重放同IDs、金额与B分配一致；A单分支无B手动代码，不记A单独通过|
+|T03 单户102/103建仓/错配|通过 A；C模拟合并回归|t03真实库：102 REBALANCE/ACCOUNT_REBALANCE/6500/3明细；103 OPEN/source OPEN/plan关联/10000/3条SUBSCRIBE；各自重放同ID；错误账户/组合400无残留；现金持仓不变。模拟合并C AccountRebalanceTest2+并发4通过|
+|T04 同账户并发|通过 A；C并发模拟通过|TradeOrderConcurrencyTest 4项真实线程独立连接：同键同内容→原单同ID一新一重放；同键异内容→一成功一409幂等，仅1单/明细/日志；不同键→一成功一409待处理，仅1单；跨账户同键→两单。C并发4项在模拟合并通过|
+|T05 同计划跨账户失败原子性|通过 A|Phase3PlanAtomicityTest真实MySQL writer spy第二户抛异常：第一户已写后整体回滚，plan/范围/order/item/log/settlement/correction均0；重试成功plan1/范围2/订单2/明细3/日志2，重放同IDs不新增|
+|T06 基金限制/正常方向|通过 A|FundTradeRestrictionIntegrationTest5项全保留通过；F07正常申购执行/暂停赎回拒绝，F08/F09拒绝，制单后状态变化执行回滚保持PENDING；本轮T01/T03创建前后现金持仓全同、无settlement|
+|T07 驳回后重放/新键追加/新计划|通过 A|t07真实库：两单驳回后同key重放原REJECTED IDs、0 PENDING、无新行；新key原计划101 409不可追加；新requestId新计划2张新PENDING、plan2/范围4/订单4/明细6，重放稳定|
+|T08 权限/双角色页面/历史快照|通过 A|TradePlanScopeApiTest匿名401/投顾角色trader403/advisor200+重放；TradeOrderApiTest双角色；Chrome159真实UI投顾提交计划#1/#2、数据库行与前端源/类型/总额/明细一致；F01改3.0000/2026-12-21后投顾刷新重开、交易员登录列表/详情仍1.2356/2026-12-18；无应用API非2xx/JS异常|
+|T09 D差错/决策/执行前复核回归|通过 A|WorkflowTest2、TradeOrderApiTest decision兼容、FundTradeRestrictionIntegrationTest执行前F01/F02状态变化与F06失败不误标/恢复重发全部通过；D文件未改、创建不调网关不改持仓|
+|前端官方构建|通过|`frontend> npm.cmd ci --no-audit --no-fund` 退出0；`npm.cmd run build` 退出0，vue-tsc无错、1681 modules、Vite成功；Phase3未改前端源码|
+|跨分支隔离副本后端|通过（模拟）|detached worktree=be3d99e+A工作树；合并B685bc97→临时提交caeafa5，合并C f8df1a3→临时提交`2bdcf84`；B V3 manual仅副本改V7；`mvnw.cmd verify`在隔离库V1→V7后59通过0失败错误跳过（A51+B新增2+C6）；副本已清理，不属真实develop联调|
+|跨分支隔离副本前端|通过（模拟）|副本 npm ci + npm run build退出0，1687 modules transformed含B新页面与A订单页面；未在副本做浏览器验收|
+|数据库/清理|通过|A最终开发库V6业务表0、基金9；最终隔离test库V6业务表/用户0；全新验收库V1–V6+Chrome后已DROP；临时Chrome/Vite/验收后端停止、临时worktree移除；未对开发库写业务验收；Phase3无新迁移|
+
+未验证/未宣称：PR #2 仍开放，本轮按指令未 commit/push/创建 PR/合并，因此 Phase3 改动只在本机工作区（HEAD仍be3d99e）；develop 没有 A V3–V6，B/C 真实合入后的联调尚未发生，T02及跨分支59项仅为副本模拟。B 真实 V3 重号尚未在 B 分支修复、C 旧 Funds 接入仍待其完成；若已有库单独执行过 B V3 冲突版本需另行兼容/备份评审。多实例/高并发容量压测、真实交易、Phase4 状态机/异步/独立赎回/费用/净值成交均不在本轮。Flyway I06兼容提示仍存在。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

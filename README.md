@@ -59,3 +59,9 @@
 交易单管理按审查意见补齐：所有直接制单、组合/账户调仓、差错重发及交易员执行前复核共用基金有效/可申购/可赎回限制；组合计划用 `rebalance_plan_account` 固定创建时账户范围，原计划不能给范围外账户追加订单；明细保存参考净值日期快照，基金后续改净值/日期不回写历史，旧历史无日期显示“未知”；列表和详情独立展示交易员驳回原因原文并保留原备注。数据库由 Flyway 自动增量到 V6。说明与验证见 [审查修复日志](docs/development/logs/trade-order/2026-12-22-review-fixes.md)、[接口契约](docs/api/API_CONTRACT.md)、[测试报告](docs/testing/TEST_REPORT.md)。B 手动作业迁移编号与 C 旧基金查询接入需按日志/台账协调后再合并联调。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 调仓交易单统一创建（2026-12-22，本地待审查）
+
+交易单模块新增 `TradeOrderAssembler` 统一装配规则与受限 Java `TradeOrderCommandService.createPlanOrders`：组合/账户计划完成选户后由订单服务原子落库计划、实际账户范围、整批 PENDING 订单主表/明细与 CREATE 日志；计划/范围/订单共同提交回滚、同 requestId 重放返回原单、终态也不可换键追加，历史无指纹订单兼容。`Plans.create` 保留原响应/算法并委托统一服务；旧 `Orders.create/createCorrection` 兼容 B 手动作业/D 差错。列表、详情、API 字段与既有权限不变，历史净值日期快照/驳回原因继续有效。A 单分支隔离测试51项、合并 B/C 的临时副本59项/前端构建通过，投顾从页面提交组合计划后双角色刷新验收通过。按指令改动仅在本地 `feature/trade-order` 工作区待审查，未提交/推送/创建PR；真实develop联调、B迁移重编号/C FundQueryService接入仍待协调，详见 [Phase 3 日志](docs/development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

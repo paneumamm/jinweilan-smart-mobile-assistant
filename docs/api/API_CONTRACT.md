@@ -196,3 +196,54 @@ Content-Type: application/json
 - 测试/验收证据、B `ManualPlans` 经 `Orders.create` 自动继承、以及 B 远程 V3 迁移编号冲突待协调事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 计划制单增量契约（2026-12-22，已实现自测、待审查）
+
+本节为最新增量，前文保留；核心实现 `TradeOrderAssembler`、`TradeOrderCommandService.createPlanOrders`。**无新增/变更 HTTP 路径或响应格式**，`POST /api/plans` 仍返回 `ApiResponse<List<Long>>` 订单 ID 数组，只把实际持久化委托给统一原子服务。新受限入口仅供计划模块 Java 调用，普通 HTTP `/api/orders` 不提供登记/扩展范围，仍拒绝 CORRECTION。
+
+### 1. 新增 Java 类型与签名
+
+```java
+public interface TradeOrderCommandService {
+    TradeOrderCreatedResult createOrder(CreateTradeOrderRequest request); // 通用创建，语义保持并兼容历史无指纹
+    PlanOrderBatchResult createPlanOrders(CreatePlanOrdersRequest request); // 本期新增：原子计划批次
+}
+public enum PlanScope { PORTFOLIO, ACCOUNT }
+public record CreatePlanOrdersRequest(
+    @NotNull PlanScope scope, @NotNull @Positive Integer subjectId,
+    @NotBlank @Size(max=64) String createdBy, @NotNull UUID requestId,
+    @NotNull @Size(max=500) List<@NotNull @Valid PlanAccountOrderRequest> orders) {}
+public record PlanAccountOrderRequest(
+    @NotNull @Positive Integer accountId, @NotNull OrderKind kind, // 仅 OPEN / REBALANCE
+    @NotEmpty @Size(max=200) List<@NotNull @Valid CreateTradeOrderItemRequest> items) {}
+public record PlanOrderBatchResult(String planId, PlanScope scope, int subjectId, String createdBy,
+    boolean duplicate, List<TradeOrderCreatedResult> orders) { public List<Long> orderIds(); }
+```
+
+`CreateTradeOrderItemRequest` 字段/规则沿用上节（`fundCode`目标、`sourceFundCode`、`tradeDirection`、`tradeAmount`）；`createdBy` 由受信任计划流程传入认证投顾名，HTTP 仍只取 Principal。`PlanOrderBatchResult.orders` 按账户 ID 升序；首次各 `duplicate=false`，同 requestId 重放 `duplicate=true` 且为原订单；`orderIds()` 供兼容旧 `Plans.create` 返回。
+
+### 2. 计划/账户/来源语义
+
+| scope | 合法主体与账户 | 允许 kind | 落库 sourceType/幂等键 |
+|---|---|---|---|
+|PORTFOLIO|subjectId 为组合 ID，每个提案账户实际 `portfolio_id` 必须等于它；不得加入同组合但不在提案/原范围的账户|仅 REBALANCE|`PORTFOLIO_REBALANCE`；`plan_id=source_id=idempotency_key=requestId`，每户独立行共享计划键|
+|ACCOUNT，调仓|subjectId 为账户 ID，提案只能该账户|REBALANCE|`ACCOUNT_REBALANCE`|
+|ACCOUNT，计划内现金建仓|同上；保留旧分类|OPEN|`kind=OPEN`、`source_type=OPEN`、`plan_id=requestId` 保留计划关联，重放查回原单|
+|通用单笔计划来源|`createOrder` 的 PORTFOLIO_REBALANCE/ACCOUNT_REBALANCE 必须计划存在、scope/subject/advisor 与操作人及账户匹配、账户在已登记范围；已有该计划该账户订单（任何状态）拒绝追加|仅已存在 PENDING→REBALANCE 语义|来源计划 UUID；`(accountId,idempotencyKey)` 幂等|
+|CORRECTION|仍仅 D `POST /api/corrections`；通用 POST 拒绝，Java 通用命令作为 D 编排兼容校验|专用|失败 settlement id、`CORRECTION:{id}`、`correction_record` 不动|
+
+规则沿用 `FundTradeValidator`/`TradeOrderAssembler`：SUBSCRIBE 目标有效可申购；CONVERT 目标有效可申购且来源有效可赎回；金额正数最多两位/上限，转换只累计一次；保存参考净值快照、日期（空未知）、HALF_UP 四位估算份额；仅创建 PENDING，不改现金/持仓/网关/交割。错误使用 `ResponseStatusException`：草案/归属/主体/kind 不合法 400，账户/计划不存在 404，权限归属/重复追加/PENDING/幂等/基金不可交易等 409。
+
+### 3. 幂等、事务与并发承诺
+
+- **首次提交**：计划模块完成匹配/选户后在可信事务中调用 `createPlanOrders`；服务按账户升序行锁，首次校验全部提案与 PENDING 后同事务插计划/登记实际范围/各户订单/明细/CREATE 日志；任一失败全部回滚（无孤立计划、范围、明细或日志），修正后用原 requestId/内容重试。
+- **计划重放**：相同 requestId 锁定计划行后返回原订单（包括已成功/驳回的终态），不按最新持仓重选账户、不重新校验基金、不新增；同 UUID 被不同 advisor/scope/subject 使用返回 409。通用单键同账户同内容返回原 `duplicate=true`，异内容 409；历史 `idempotency_hash=NULL` 的订单按持久化来源/明细重建指纹后同内容可重放、异内容 409。换新 key 向原计划已制单账户追加（即使原单已驳回）409“来源计划已为该账户制单，不能重复追加”；新 requestId 为新计划。
+- **锁/隔离**：新 `createOrder`、`createPlanOrders` 最外层 `READ_COMMITTED`；锁顺序统一账户 ID 升序→计划；幂等/待处理/计划读取均锁定读，故即使被调用方外层事务（如 C `AccountRebalances` 默认 RR）包裹也读取最新已提交状态。同账户不同键并发仅一 PENDING；同键同内容并发两线程均得原单；同键异内容恰一成功一409；同键不同账户可并发成功。计划、范围、所有主明细/日志原子提交/回滚（真实多线程/真实事务证据见 Phase 3 日志）。
+
+### 4. B/C 调用与兼容
+
+- B 组合/手动：汇总已选有效账户的 `PlanAccountOrderRequest(accountId, REBALANCE, items)` 后调用 `createPlanOrders(PORTFOLIO, portfolioId, actor, requestId, proposals)`；重试必须复用 requestId，不重新预览选户。B 现网 `ManualPlans` 仍调旧 `Orders.create` 可工作（签名/ID 返回保持，装配/写入规则统一），模拟合并已验证预览/金额/重放；后续由 B 逐步迁移。
+- C 账户：`createPlanOrders(ACCOUNT, accountId, actor, requestId, List.of(new PlanAccountOrderRequest(accountId, kind, items)))`；`kind=OPEN` 为现金建仓，否则 REBALANCE。现有 `AccountRebalances.create→Plans.create` 已自动使用新服务，无需改 REST/前端；C 负责将旧 `fund/Funds` 接入本契约的 FundQueryService（字段/状态/空结果见上节），A 未改写 C 分支。
+- 最小可运行 Java 示例、T01–T09 逐项请求/返回/数据库计数见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)；HTTP 现有 `/api/plans` 示例仍 `{"scope":"PORTFOLIO","subject":1,"requestId":"<UUID>"}`，成功 `data:[1,2]`，相同 body 重试返回同数组。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00

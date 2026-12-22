@@ -62,3 +62,18 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 |P2F-06|集成|B/C 接口确认、B V3 迁移重编号、C 接入后三方联调与 PR 审查合并|P0|成员 A/B/C/负责人|P2F-01..05|REVIEW/BLOCKED|I16/I17/I18；不在本分支擅自合并，待协作与授权|
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 · 调仓交易单创建与联调（成员 A）
+
+依据 `command/A-Phase3-调仓交易单创建与联调.md`；状态为自测/审查口径，阶段待负责人验收，不宣称完成。
+
+|编号|模块|任务|优先级|负责人|依赖|状态|验收证据|
+|---|---|---|---|---|---|---|---|
+|P3A-01|订单公共核心|TradeOrderAssembler 唯一装配，重构公共单笔/旧 Orders 适配共用金额/基金/快照/指纹/写单；保留签名|P0|成员 A|P2F|DONE（自测）|全部旧回归+35/45系列保持；全量51通过|
+|P3A-02|计划原子制单|受限 createPlanOrders；账户升序锁/锁定读/计划/范围/整批订单明细日志同事务；重放/终态追加/历史指纹兼容|P0|成员 A|P3A-01|DONE（自测）|Phase3PlanAtomicityTest、Phase3PlanOrderIntegrationTest、TradeOrderConcurrencyTest|
+|P3A-03|计划适配/跨模块|Plans.create 保留算法委托统一服务；核对 B ManualPlans/C AccountRebalances/D Corrections/Decisions|P0|成员 A|P3A-02|DONE（A适配）；B/C分支未改写|模拟合并真实B/C测试通过；C旧Funds接入仍归C|
+|P3A-04|查询/页面|复用列表/详情核对来源/账户/明细/历史，投顾/交易员真实页面验收|P1|成员 A|P3A-02|DONE（自测）|npm build；Chrome计划提交与双角色刷新截图/DB|
+|P3A-05|测试/文档|T01–T09实际证据、跨分支模拟、契约/架构/模块/数据库/报告/日志 Pan签名|P0|成员 A|P3A-01..04|DONE（待审查）|2026-12-22-phase-3-trade-order.md、TEST_REPORT|
+|P3A-06|集成交付|处理 PR#2、授权提交/推送/创建新 PR、真实 develop 合入 B/C 后复测|P0|负责人/成员 A/B/C|P3A-05、PR#2|BLOCKED（待审查/授权）|I19–I22；未经授权未提交/推送/建PR/合并|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
