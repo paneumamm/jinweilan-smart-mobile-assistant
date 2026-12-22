@@ -28,6 +28,18 @@ Phase 1 教学版已完成开发验证，需求规则待小组评审。当前本
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
 
+## 2026-12-21 账户调仓 Phase 2
+
+成员 C 完成基础数据与查询服务（Funds、Accounts、Positions）、AccountQueries 只读门面及 AccountRebalances 单户制单骨架；`scope=ACCOUNT` 经 TradeController 进入骨架后继续复用 Plans/Allocation。后端编译与非数据库测试通过，前端类型检查与构建通过。新增隔离库用例因本机未配置 TEST_DB_URL 跳过，待复测；账户调仓状态 REVIEW。见 [Phase 2 日志](logs/account-rebalance/2026-12-21-phase2.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归
+
+成员 C 完成同账户并发制单修复：`AccountRebalances.create` 先锁账户再建立读快照；`AccountRebalanceTest` 移除基金总数 6 的硬编码；新增 `AccountRebalanceConcurrencyTest` 4 项。隔离 MySQL 8.4.10 空库复测后端全量 15 项全部通过，并发用例单独连续 3 次通过；P2-C-01 由 REVIEW 更新为 DONE。P3 集成阻塞：`origin/develop` 尚未合入成员 A 的 `FundQueryService`，待合并后再接入并清理重复查询。见 [修复日志](logs/account-rebalance/2026-12-22-concurrency-fix.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
+
 ## Phase 2 基础数据与模块骨架 · 2026-12-21
 
 按成员 A 的 Phase 2 开发提示词在 `feature/trade-order` 增量完成并自测；阶段整体为 `REVIEW`（实现和实际验证完成，等待负责人验收，不自动开始 Phase 3）。开发与自测完成后，经用户明确授权提交并推送至 `feature/trade-order`，未合并到 `develop` 或 `main`。
@@ -59,3 +71,5 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [审查修复日志](logs/trade-order/2026-12-22-review-fixes.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
