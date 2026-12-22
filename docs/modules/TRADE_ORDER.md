@@ -105,3 +105,12 @@ P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [
 - A 单分支官方 `scripts/test-backend.ps1`：**51/51 通过**（含新增 Phase3PlanOrderIntegrationTest 4、Phase3PlanAtomicityTest 1，并发测试增至4）；`npm ci`/`npm run build` 通过（1681 modules）。隔离副本模拟合并 B `685bc97`、C `f8df1a3`（草案提交 `2bdcf84`）：后端 **59/59 通过**、前端构建通过（1687 modules）；副本中 B V3 迁移重编号 V7，仅模拟不写入组员分支。T01–T09 逐项结果/数据库断言/未验证见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)、[测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 制单/执行并发死锁修复（2026-12-22，待复审）
+
+- **统一锁序**：所有对 PENDING 交易单的决策必须先按账户 ID 取得 `wealth_account` 行锁，再锁定读 `trade_order`；禁止先 `orders.lock(order)` 后 `accounts.lock`。制单（通用/计划批次/旧 Orders/差错）保持先账户、再计划/幂等/PENDING 锁定读。
+- [Decisions.decide](../../backend/src/main/java/com/jinweilan/trade/modules/settlement/Decisions.java) 最外层事务显式 `READ_COMMITTED`（HTTP Controller 非事务，直接调用本方法即真实最外层）。先 `orders.findAccountId(id)` 无锁定位，再 `accounts.lock`，再 `orders.lock(id)` 锁定读复核仍为 PENDING 且账户归属一致；之后才参数/驳回/当前基金复核/调用网关。定位查询不持有订单锁，不形成订单→账户反向等待；RC 使等待账户锁后的状态、基金和持仓读为最新已提交版本，不靠内层隔离覆盖外层 RR。C `AccountRebalances` 外层 RR 路径仍先账户锁后才普通快照读，P-first/T-first 两方向验证通过。
+- [Orders](../../backend/src/main/java/com/jinweilan/trade/modules/order/Orders.java) 新增只读 `findAccountId(long)` 作为订单→账户定位，供决策先锁账户；原 `lock/finish/create/createCorrection` 签名、SQL、返回/错误语义和网关/持仓/交割逻辑保持。D 未来接入回执/差错时须保持账户→订单顺序；共享只增方法向后兼容，`stash` 中 Phase 4 WIP 与当前分支 D 文件未修改。
+- 回归：[TradeOrderDeadlockRegressionTest](../../backend/src/test/java/com/jinweilan/trade/TradeOrderDeadlockRegressionTest.java) 两方向各5次真实库（旧版 P-first 5次可复现死锁、修复后10/10通过）；[TradeOrderDecisionConcurrencyTest](../../backend/src/test/java/com/jinweilan/trade/TradeOrderDecisionConcurrencyTest.java) 覆盖双执行/驳回竞争/不同账户独立与网关计数。真实 HTTP 修复前 P=409/T=500，修复后 P-first与T-first各5轮均T=200 SUCCESS、P=409业务原因正确、DB仅1计划/1成功终态/1笔交割。全量 Maven verify **70通过0失败0错误0跳过**。详见 [修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00

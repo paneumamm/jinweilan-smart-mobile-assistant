@@ -95,3 +95,9 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 更细的 T01–T09、跨分支模拟结果见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 共享衔接（2026-12-22）
+
+`order.Orders` 增加只读 `findAccountId` 供 `settlement.Decisions` 先定位再按账户→订单顺序加锁；`Decisions` 签名/返回及内部交割写入未变，最外层RC。`order` 不调用持仓/交割Mapper，`settlement` 仍共享编排，B/C制单/D差错既有入口不改。详见 [修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00

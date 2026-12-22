@@ -49,3 +49,13 @@ I01–I05 已有 [Phase 1 试行规则](../architecture/PHASE1_DESIGN.md)，须�
 |I22|C `AccountRebalances` 外层默认 RR，A 内层 READ_COMMITTED 不覆盖外层；B ManualPlans 外层 RR 且仍走旧 `Orders.create` 过渡|事务/并发/后续迁移|已测试的控制边界|保持先升序账户锁+锁定读，新增调用优先 `createPlanOrders`；未做多实例/高并发压测，Phase4 异步化前需重新评估锁持有时间与隔离|
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 复审/残留注意项（2026-12-22）
+
+|编号|事项|影响|状态/责任|建议|
+|---|---|---|---|---|
+|PR4-01|原版决策先锁订单再锁账户，与制单先账户后订单反向；真实 HTTP P-first 可稳定复现 MySQL Deadlock、交易员500|PR #4 阻塞合并|**已修复自测，待复审**（A）|本地 `Orders`/`Decisions` 改动与两新测试；两方向各连续5次真实库/HTTP、最终全量70通过；PR #4 暂缓，未提交推送|
+|PR4-02|若将来用外层 RR 事务包住 `Decisions.decide`，Spring 内层 RC 会加入外层不覆盖；当前唯一 HTTP 调用无外层，实际最外层是 Decisions RC|未来编排变更风险|设计约束（A/集成）|保持决策入口为最外层 RC；如新增外层须像 C 一样先账户锁再普通读或用当前读，勿假设内层注解生效|
+|PR4-03|D `Corrections.resend` 既有首轮 `SELECT … FOR UPDATE` 关联 settlement/trade_item/trade_order 先于 `accounts.lock`；本次只修制单/执行复现路径，未改 D|差错重发与并发执行的共享锁审计|保留待 D/A 后续复审|全量差错重发回归通过；未来 D 回执/重发统一遵循账户→订单/交割锁序并复核该查询。Phase4 WIP仍在 stash，未改 D 分支|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00

@@ -102,6 +102,16 @@ public class Orders {
         return saved;
     }
 
+    /**
+     * 仅用于在执行路径取得待处理单的归属账户定位信息，不加锁、不改变事务快照以外的状态。
+     * 调用方必须先按该账户取得财富账户行锁，再用 {@link #lock(long)} 的锁定读复核 PENDING 与归属。
+     */
+    public Integer findAccountId(long order) {
+        var ids = db.queryForList("SELECT account_id FROM trade_order WHERE id=?", Integer.class, order);
+        return ids.isEmpty() ? null : ids.getFirst();
+    }
+
+    /** 锁定读待处理交易单；调用方必须已先取得该单所属账户的行锁，保持账户→订单的统一锁顺序。 */
     public int lock(long order) {
         var ids = db.queryForList("SELECT account_id FROM trade_order WHERE id=? AND status='PENDING' FOR UPDATE",
                 Integer.class, order);

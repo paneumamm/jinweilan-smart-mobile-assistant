@@ -62,3 +62,10 @@ A 维护架构和交易单，负责 develop 联调。B、C 分别负责组合和
 - 隔离副本模拟合并 B/C 后测试通过不等于 develop 已联调；B V3 迁移冲突/重编号与 C 旧 Funds 清理分别由负责人/B/C 协调，详见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 并发锁协议补充（2026-12-22，待复审）
+
+- 跨模块共享数据库事务遵循**财富账户行锁先于待处理交易单/计划相关锁**。创建：账户（计划批次按ID升序）→计划（如有）→幂等/PENDING订单锁定读→写。执行 `POST /api/orders/{id}/decision`：`Orders.findAccountId` 无锁定位→`accounts.lock("ACCOUNT")`→`Orders.lock` 锁定读复核PENDING→当前基金/网关/交割/持仓/终态/日志同一事务。禁止再出现“先订单锁、后账户锁”。
+- 决策入口 `Decisions.decide` 为实际最外层 READ_COMMITTED（Controller 非事务）；ACCOUNT计划POST外层是C `AccountRebalances`默认RR，其既有先锁账户后普通读仍有效，不能把Plans内层RC当成覆盖。共享接口仅 `Orders` 增加只读 `findAccountId`，其余调用/D不变；更细见 [死锁修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00

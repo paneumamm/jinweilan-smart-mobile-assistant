@@ -170,3 +170,19 @@
 PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公共进度、任务、测试文档存在文本冲突，已保留双方记录。合并后专用隔离 MySQL 8.4 库执行 Maven verify，57 项测试全部通过（0 失败、0 错误、0 跳过），前端 npm run build 通过。本次未重新执行浏览器人工回归，B/D 分支的联合验收仍待进行。阶段状态为待 PR 审查。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:06:16 +08:00
+
+## PR #4 制单与交易执行并发死锁修复 · 复测报告（2026-12-22，待复审）
+
+审查版本 `b0c7567`，基线 `develop@87b7d67`；仅 A 订单/决策共享衔接和回归测试，无前端/迁移改动。完整证据、HTTP 请求响应、代码位置与剩余风险见 [死锁修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+|项目|实际结果|
+|---|---|
+|全量后端 `.\scripts\test-backend.ps1`（内部 Maven verify）|退出0，**Tests run: 70, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS**；隔离 MySQL `jinweilan_test` V6，无开发库业务验收写入|
+|新增 `TradeOrderDeadlockRegressionTest`|两方向各 `@RepeatedTest(5)` 共10通过；真实 MySQL/独立外部锁连接/真实服务与网关，仅有线程到达账户锁的观察屏障。未修复源码同用例：P-first 5次全部失败（P业务409，T `CannotAcquireLockException`/MySQL Deadlock），T-first 5次通过；修复后10/10通过，两方向各连续5次无死锁/锁超时|
+|新增 `TradeOrderDecisionConcurrencyTest`|3通过：两线程同单 SUCCESS 只一胜者、网关 submit/query各1、交割/日志/资产一次；下单/驳回竞争仅一终态，按胜者核对网关0或1次、无重复交割；不同账户103/102并发均成功、网关2次、各记自身资产。计数包装真实 `TeachingGateway`，不是 mock 回执|
+|真实 HTTP 修复前|`jinweilan_pr4_fix` 新库、旧 jar、投顾/交易员真实登录、独立连接持账户101锁、实际首单ID=1：P先排队新计划→409/40900“账户 101 有待处理交易单”；T执行→500/50000；服务日志 MySQL Deadlock / `CannotAcquireLockException`；DB计划1/原单PENDING/交割0/日志仅CREATE/持仓2000,6000,2000|
+|真实 HTTP 修复后|同脚本新库：P-first 5轮（实际ID2..6）P全409/40900“账户 101 有待处理交易单”、T全200/0/SUCCESS；T-first 5轮（ID7..11）P全409/40900“没有匹配且需要调整的账户”、T全200/0/SUCCESS。10轮DB均计划1/原单SUCCESS/明细SUCCESS/交割1 SUCCESS2500.00/日志CREATE+SUCCESS/持仓4500,3500,2000/现金0；服务日志死锁/锁超时/ERROR/Exception命中0；验收后停服务并DROP验收库|
+|原有回归|同账户并发制单4、计划范围/重放4+1、两户写入失败原子回滚1、基金暂停/停用/驳回/恢复5、既有工作流2、旧差错重发/执行等全部保留并随最终70项通过；未删除并发断言、未降级为跳过|
+|前端/未验证|无前端源码改动，本次未重跑 npm ci/build/浏览器；PR #4 原版记录保留。未验证真实外部网关/异步/高并发容量；外层 RR 包裹决策的未来调用方需先锁后读，D `Corrections.resend` 首轮联合锁定在账户锁之前的既有路径未改，留待 D/A 后续审查|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
