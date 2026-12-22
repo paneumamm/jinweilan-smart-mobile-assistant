@@ -39,6 +39,14 @@ I01–I05 已有 [Phase 1 试行规则](../architecture/PHASE1_DESIGN.md)，须�
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
 
+## 账户调仓 P3 接入完成记录（2026-12-22 追加）
+
+|编号|问题|影响|状态|处理结果/建议|
+|---|---|---|---|---|
+|I17|C 账户侧旧 `Fund`/`Funds` 与基金数量断言|C/A 账户侧接入|C 侧已完成，待合入确认|已同步 `develop` `2c7062c`（合并提交 `c8b83a3`）；`Positions.list` 改用公共 `FundQueryService.listByCodes`，删除旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量（9 只目录下通过）；隔离库后端 verify 51 项全过；待负责人/PR 合入后由 A 确认并纳入联调|
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00
+
 ## Phase 3 联调/交付事项（2026-12-22 追加）
 
 |编号|问题|影响|状态|处理建议|
@@ -59,3 +67,5 @@ I01–I05 已有 [Phase 1 试行规则](../architecture/PHASE1_DESIGN.md)，须�
 |PR4-03|D `Corrections.resend` 既有首轮 `SELECT … FOR UPDATE` 关联 settlement/trade_item/trade_order 先于 `accounts.lock`；本次只修制单/执行复现路径，未改 D|差错重发与并发执行的共享锁审计|保留待 D/A 后续复审|全量差错重发回归通过；未来 D 回执/重发统一遵循账户→订单/交割锁序并复核该查询。Phase4 WIP仍在 stash，未改 D 分支|
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00

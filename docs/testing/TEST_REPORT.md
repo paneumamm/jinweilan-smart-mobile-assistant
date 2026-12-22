@@ -163,6 +163,20 @@
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
 
+## 2026-12-22 账户调仓 P3 接入公共基金查询
+
+在已同步 `develop` `2c7062c` 的 `feature/account-rebalance`（合并提交 `c8b83a3`）上，账户持仓查询改用 `FundQueryService.listByCodes`，删除账户侧旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量；未改接口、Flyway 迁移和前端。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|后端全量|通过|独立 MySQL 8.4.10 隔离库 `jinweilan_test`（V6），`mvn --batch-mode -Dmaven.repo.local=E:\学习\软件实训\.m2-repo -DargLine=-Djdk.attach.allowAttachSelf=true verify`：**51 通过，0 失败/错误/跳过，BUILD SUCCESS**；含 `AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项及 A 侧既有用例|
+|账户并发/清理|通过|并发 4 项在本次全量通过（同账户不同请求、同请求幂等、不同账户不阻塞、冲突无残留）；测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`holding`、`wealth_account`、`fund` 均为 0，待处理交易单最终为 0|
+|未验证|未执行|本次未重跑前端构建、浏览器页面回归与跨成员联合验收；并发结论为隔离库正确性回归，非容量压测|
+
+详见 [P3 日志](../development/logs/account-rebalance/2026-12-22-fund-query-integration.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00
+
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:05:09 +08:00
 
 ## Phase 3 同步 develop（87b7d67）
@@ -186,3 +200,5 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 |前端/未验证|无前端源码改动，本次未重跑 npm ci/build/浏览器；PR #4 原版记录保留。未验证真实外部网关/异步/高并发容量；外层 RR 包裹决策的未来调用方需先锁后读，D `Corrections.resend` 首轮联合锁定在账户锁之前的既有路径未改，留待 D/A 后续审查|
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
