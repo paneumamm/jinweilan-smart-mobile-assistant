@@ -33,3 +33,10 @@ data.status 必填 UP 或 DOWN，database 必填 UP、DOWN 或 SKIPPED。不可�
 TradingGateway.submitOrder 接受 orderId 和场景，返回教学回执。queryExecutionResult 按明细 ID 顺序给出 executionId、itemId、success、amount、reason。执行编号 SIM-明细号。仅进程内同步调用，超时场景在受理前抛冲突，不产生交割。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:46:17 +08:00
+
+## 手动调仓（投顾）
+
+- POST /api/portfolio-plans/preview 接收必填 portfolio（正整数）、original 和 weights（基金代码到十进制比例的映射，分别为原配置和目标配置）。比例大于 0 且不超过 1，最多 10 位小数，合计为 1，删除的基金省略。返回 rows（account、cash、before、after、trades）、excluded（排除账号数组）和 previewHash。金额为元，trades 沿用原转换明细。
+- POST /api/portfolio-plans 接收必填 draft（完整预览请求）、previewHash 和 requestId（UUID），返回交易单编号数组。原请求重放返回原单号。持仓或配置过期、存在待处理订单、无可制单账户等业务冲突返回 409。旧 POST /api/plans 仍可按当前标准制单。
+
+> 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00

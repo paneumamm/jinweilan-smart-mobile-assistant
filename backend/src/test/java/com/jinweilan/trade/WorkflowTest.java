@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named="TEST_DB_URL", matches="jdbc:mysql://127[.]0[.]0[.]1:3306/jinweilan_test[?].*")
+@EnabledIfEnvironmentVariable(named="TEST_DB_URL", matches="jdbc:mysql://127[.]0[.]0[.]1:330[67]/jinweilan_test[?].*")
 @Transactional
 @Sql("/demo.sql")
 class WorkflowTest {
@@ -49,6 +49,45 @@ class WorkflowTest {
     @BeforeEach void setup() throws Exception {
         advisor=login("advisor");
         trader=login("trader");
+    }
+
+    @Test void manualPortfolioChange() throws Exception {
+        var original = Map.of("F01","0.45","F02","0.35","F05","0.20");
+        var target = Map.of("F01","0.3","F02","0.4","F03","0.3");
+        var draft = Map.of("portfolio",1,"weights",target,"original",original);
+        String path = "portfolio-plans";
+        request(trader,path+"/preview",draft,403);
+        request(advisor,path+"/preview",Map.of("portfolio",1,"original",original,"weights",Map.of("F01","0.9")),409);
+        request(advisor,path+"/preview",Map.of("portfolio",1,"original",original,"weights",Map.of("FAKE","1")),409);
+        var preview = request(advisor,path+"/preview",draft,200);
+        assertEquals("[102,103]",preview.get("excluded").toString());
+        assertEquals(2,preview.get("rows").size());
+        assertEquals(3000,preview.at("/rows/0/after/F03").asInt());
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM trade_order",Integer.class));
+        var body = Map.of("draft",draft,"requestId",UUID.randomUUID(),"previewHash",preview.get("previewHash").asText());
+        request(trader,path,body,403);
+        var ids = request(advisor,path,body,200);
+        assertEquals(2,ids.size());
+        assertEquals(ids,request(advisor,path,body,200));
+        assertEquals(List.of(101,104),db.queryForList("SELECT account_id FROM trade_order ORDER BY account_id",Integer.class));
+        assertEquals(List.of("F01","F02","F03"),db.queryForList("SELECT fund_code FROM portfolio_component ORDER BY fund_code",String.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM holding WHERE account_id=101 AND fund_code='F03'",Integer.class));
+        for (var id : ids) request(trader,"orders/"+id+"/decision",Map.of("scenario","SUCCESS"),200);
+        for (int account : List.of(101,104)) {
+            assertEquals(3000,db.queryForObject("SELECT amount FROM holding WHERE account_id=? AND fund_code='F03'",Integer.class,account));
+            assertEquals(10000,db.queryForObject("SELECT SUM(amount) FROM holding WHERE account_id=?",Integer.class,account));
+        }
+    }
+
+    @Test void staleManualPreview() throws Exception {
+        var draft = Map.of("portfolio",1,"weights",Map.of("F01","1"),
+                "original",Map.of("F01","0.45","F02","0.35","F05","0.20"));
+        var preview = request(advisor,"portfolio-plans/preview",draft,200);
+        db.update("UPDATE wealth_account SET cash=1 WHERE id=104");
+        request(advisor,"portfolio-plans",Map.of("draft",draft,"requestId",UUID.randomUUID(),
+                "previewHash",preview.get("previewHash").asText()),409);
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM rebalance_plan",Integer.class));
+        assertEquals(3,db.queryForObject("SELECT COUNT(*) FROM portfolio_component",Integer.class));
     }
 
     @Test void permissionsAndExecution() throws Exception {

@@ -40,3 +40,9 @@ erDiagram
 只在 backend/src/main/resources/db/migration 新增 V数字__描述.sql。先备份，验证空库与升级，已应用迁移不可改，禁用 clean。V2 不带种子，dev 下 DemoData 在账号及基金为空且提供两个演示密码时才加载 demo.sql。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:45:31 +08:00
+
+## 手动调仓快照
+
+V3__manual_portfolio_plan.sql 新建 manual_portfolio_plan，以 plan_id 为主键引用 rebalance_plan，保存 preview_hash 和两份 JSON 配置 previous_weights、target_weights。确认事务中同步替换所选组合的 portfolio_component。
+
+> 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00
