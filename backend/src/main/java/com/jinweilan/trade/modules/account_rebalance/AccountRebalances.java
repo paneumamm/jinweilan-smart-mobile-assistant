@@ -20,6 +20,8 @@ public class AccountRebalances {
 
     @Transactional
     public List<Long> create(int account, UUID key, String actor) {
+        // 先取得目标账户行锁，再建立普通读快照，避免可重复读下等待锁后仍用旧快照漏判待处理单。
+        accounts.lock("ACCOUNT", account);
         accounts.find(account);
         return plans.create("ACCOUNT", account, key, actor);
     }

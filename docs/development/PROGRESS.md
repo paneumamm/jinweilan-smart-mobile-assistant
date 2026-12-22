@@ -33,3 +33,9 @@ Phase 1 教学版已完成开发验证，需求规则待小组评审。当前本
 成员 C 完成基础数据与查询服务（Funds、Accounts、Positions）、AccountQueries 只读门面及 AccountRebalances 单户制单骨架；`scope=ACCOUNT` 经 TradeController 进入骨架后继续复用 Plans/Allocation。后端编译与非数据库测试通过，前端类型检查与构建通过。新增隔离库用例因本机未配置 TEST_DB_URL 跳过，待复测；账户调仓状态 REVIEW。见 [Phase 2 日志](logs/account-rebalance/2026-12-21-phase2.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归
+
+成员 C 完成同账户并发制单修复：`AccountRebalances.create` 先锁账户再建立读快照；`AccountRebalanceTest` 移除基金总数 6 的硬编码；新增 `AccountRebalanceConcurrencyTest` 4 项。隔离 MySQL 8.4.10 空库复测后端全量 15 项全部通过，并发用例单独连续 3 次通过；P2-C-01 由 REVIEW 更新为 DONE。P3 集成阻塞：`origin/develop` 尚未合入成员 A 的 `FundQueryService`，待合并后再接入并清理重复查询。见 [修复日志](logs/account-rebalance/2026-12-22-concurrency-fix.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00

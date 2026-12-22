@@ -72,3 +72,17 @@
 后端 verify 额外使用 `-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱对 Mockito 自附加的限制，未修改项目配置。未验证项仅记录为未执行，不代表功能结论。
 
 > 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归（隔离库复测）
+
+|范围|结论|执行及证据|
+|---|---|---|
+|隔离库|通过|临时目录安装 MySQL 8.4.10，空库运行 Flyway V1–V2；专用用户访问 `jinweilan_test`，连接 `sslMode=REQUIRED&connectionTimeZone=UTC`|
+|后端全量|通过|Maven 3.9.15 `verify` BUILD SUCCESS，15 项全部通过：0 失败、0 错误、0 跳过；含 AllocationTest 2、HealthTest 5、WorkflowTest 2、AccountRebalanceTest 2、AccountRebalanceConcurrencyTest 4|
+|并发回归|通过|新增 4 项用例单独连续执行 3 次全部通过；同账户不同 requestId 并发返回 200/409 且仅一张待处理单；相同 requestId 返回同一订单；不同账户不被账户锁阻塞；缺失/待处理冲突无残留计划|
+|测试清理|通过|全量结束后 `trade_order`、`rebalance_plan`、`holding`、`wealth_account`、`fund` 计数均为 0|
+|P3 集成|未执行|提交前 `origin/develop` 仍为 352cd1f，`modules/fund` 仅 `package-info.java`；`FundQueryService` 未合入，待成员 A 合并后集成|
+
+`verify` 使用 `-DargLine=-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱下 Mockito 自附加限制，未修改项目配置；测试库为临时隔离实例，未使用开发库。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00

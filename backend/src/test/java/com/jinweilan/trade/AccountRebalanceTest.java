@@ -3,10 +3,13 @@ package com.jinweilan.trade;
 import com.jinweilan.trade.modules.account.Account;
 import com.jinweilan.trade.modules.account_rebalance.AccountQueries;
 import com.jinweilan.trade.modules.account_rebalance.AccountRebalances;
+import com.jinweilan.trade.modules.fund.Fund;
 import com.jinweilan.trade.modules.fund.Funds;
 import com.jinweilan.trade.modules.position.Position;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -47,7 +50,17 @@ class AccountRebalanceTest {
         assertEquals(0,new BigDecimal("2000").compareTo(first.amount()));
         assertTrue(queries.holdings(103).isEmpty());
 
-        assertEquals(6,funds.list().size());
+        Map<String,Fund> fundsByCode=new HashMap<>();
+        for (var fund:funds.list()) fundsByCode.put(fund.code(),fund);
+        for (var code:List.of("F01","F02","F05")) {
+            assertTrue(fundsByCode.containsKey(code),"缺少调仓依赖基金 "+code);
+        }
+        assertEquals("教学成长",fundsByCode.get("F01").name());
+        assertEquals("权益",fundsByCode.get("F01").category());
+        assertEquals("教学稳健",fundsByCode.get("F02").name());
+        assertEquals("固收",fundsByCode.get("F02").category());
+        assertEquals("教学均衡",fundsByCode.get("F05").name());
+        assertEquals("混合",fundsByCode.get("F05").category());
         var snapshot=queries.snapshot(102);
         assertEquals(2,snapshot.holdings().size());
         assertEquals(3,snapshot.weights().size());

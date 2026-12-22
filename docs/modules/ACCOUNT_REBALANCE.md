@@ -29,3 +29,9 @@ P1-06 已覆盖 102 独立调仓、103 建仓及驳回。个别账户限制待�
 状态 REVIEW：代码已完成，后端编译及非数据库测试通过，新增隔离库用例与页面验证待复测。
 
 > 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+### 2026-12-22 并发回归与测试适配
+
+`AccountRebalances.create` 调整为先用 `accounts.lock("ACCOUNT", account)` 取得账户行锁，再执行 `accounts.find(account)`，避免可重复读快照在等待锁前建立而导致待处理单漏判；制单仍委托 `Plans.create`。`AccountRebalanceTest` 改为按 F01/F02/F05 编码校验基金名称与分类，不再依赖基金总数 6。新增 `AccountRebalanceConcurrencyTest` 4 项与 `cleanup-test.sql`，覆盖同账户不同请求并发、相同请求幂等、独立账户不阻塞、缺失账户与待处理冲突。隔离 MySQL 8.4.10 空库 V1–V2 下后端 verify 15 项全部通过（含新增并发用例），并发用例单独连续 3 次通过；P2-C-01 隔离库复测完成，状态更新 DONE。`origin/develop` 尚未合入 `FundQueryService`，P3 集成待 A 合并后按任务执行。详见 [日志](../development/logs/account-rebalance/2026-12-22-concurrency-fix.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
