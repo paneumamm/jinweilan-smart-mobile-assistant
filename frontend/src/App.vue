@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Fold, Grid, SwitchButton, UserFilled } from '@element-plus/icons-vue'
 import { session } from './api/trade'
@@ -9,8 +9,10 @@ const route = useRoute()
 const router = useRouter()
 const compact = ref(false)
 const tabs = ref<string[]>([])
+const activeTab = computed(() => route.path.startsWith('/trade-order/') ? '/trade-order' : route.path)
 watch(() => route.path, path => {
-  if (entries.some(e=>e.path===path) && !tabs.value.includes(path)) tabs.value.push(path)
+  const tab = path.startsWith('/trade-order/') ? '/trade-order' : path
+  if (entries.some(e=>e.path===tab) && !tabs.value.includes(tab)) tabs.value.push(tab)
 },{immediate:true})
 watch(session, user=>{
   if (!user) {
@@ -20,7 +22,7 @@ watch(session, user=>{
 })
 function close(path:string) {
   tabs.value=tabs.value.filter(t=>t!==path)
-  if (route.path===path) router.push(tabs.value.at(-1) || '/')
+  if (activeTab.value===path) router.push(tabs.value.at(-1) || '/')
 }
 </script>
 <template>
@@ -46,7 +48,7 @@ function close(path:string) {
       </header>
       <div class="tabs">
         <RouterLink to="/">首页</RouterLink>
-        <span v-for="tab in tabs" :key="tab" :class="{current:route.path===tab}">
+        <span v-for="tab in tabs" :key="tab" :class="{current:activeTab===tab}">
           <RouterLink :to="tab">{{ entries.find(e=>e.path===tab)?.title }}</RouterLink>
           <button aria-label="关闭标签" @click="close(tab)">×</button>
         </span>

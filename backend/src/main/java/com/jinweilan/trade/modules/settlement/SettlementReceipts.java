@@ -80,6 +80,7 @@ public class SettlementReceipts {
                     ? SettlementOutcome.SUCCESS : SettlementOutcome.FAIL;
             settlements.insert(execution.executionId(), execution.itemId(), outcome,
                     execution.amount(), normalizeReason(execution.reason()));
+            orders.recordItemResult(orderId, execution.itemId(), outcome.name());
             if (execution.success()) {
                 SettlementItem item = itemById.get(execution.itemId());
                 positions.transfer(order.accountId(), new Leg(item.sourceCode(), item.targetCode(), item.amount()));

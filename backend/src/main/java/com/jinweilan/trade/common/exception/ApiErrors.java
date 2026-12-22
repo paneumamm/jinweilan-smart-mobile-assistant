@@ -21,9 +21,15 @@ public class ApiErrors {
             return ResponseEntity.badRequest().body(ApiResponse.error(40000, "请求无效"));
         }
         if (exception instanceof org.springframework.web.server.ResponseStatusException e && e.getReason()!=null
-                && (e.getStatusCode().value()==409 || e.getStatusCode().value()==401)) {
+                && e.getStatusCode().is4xxClientError()) {
             int code = e.getStatusCode().value();
             return ResponseEntity.status(code).body(ApiResponse.error(code*100, e.getReason()));
+        }
+        // 请求体 JSON/枚举格式错误、查询参数类型转换失败与查询条件绑定失败均属于请求无效。
+        if (exception instanceof org.springframework.http.converter.HttpMessageNotReadableException
+                || exception instanceof org.springframework.beans.TypeMismatchException
+                || exception instanceof org.springframework.validation.BindException) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(40000, "请求无效"));
         }
         if (exception instanceof ErrorResponse error && error.getStatusCode().is4xxClientError()) {
             int status = error.getStatusCode().value();
@@ -33,4 +39,3 @@ public class ApiErrors {
         return ResponseEntity.internalServerError().body(ApiResponse.error(50000, "服务异常"));
     }
 }
-

@@ -34,3 +34,23 @@ flowchart LR
 A 维护架构和交易单，负责 develop 联调。B、C 分别负责组合和单户入口，共用计划服务。D 维护交割与差错。共享控制器、快照查询和 Trading.vue 的改动按[协作规范](../development/COLLABORATION.md)协调。分支划分不改变单体部署方式。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:49:43 +08:00
+
+## Phase 2 基础数据与交易单分层
+
+2026-12-21 在既有模块化单体上增量补齐公共基础能力，不另建工程、不引入 Docker/微服务/消息中间件。`fund` 与 `order` 新增 entity/mapper/dto/vo/enums/service/controller 分层：基金与交易单的新数据访问使用 MyBatis-Plus Mapper，交易单分页联表使用 `resources/mapper/order/TradeOrderQueryMapper.xml`；其他既有模块继续使用 JdbcTemplate + Spring 事务，两者共享同一数据源、事务管理器与表。
+
+- 公共服务：`fund/service/FundQueryService` 提供基金只读查询；`order/service/TradeOrderCommandService` 负责待处理交易单创建，`TradeOrderQueryService` 负责 ID/编号/分页查询。模块内部优先以 Java Service 协作，HTTP 仅增加 `POST/GET /api/orders`、`GET /api/orders/{id}` 供列表、详情和最小联调使用，不替代内部契约。
+- 写入边界：`TradeOrderCommandServiceImpl.createOrder` 在单个 `READ_COMMITTED` Spring 事务中完成账户行锁、幂等、来源/基金校验、主表/明细插入与 CREATE 日志，失败整体回滚；`TradeOrderWriter` 只负责持久化并加入调用方事务。`Orders` 保留为 Phase 1 `Plans/Corrections/Decisions` 的适配层，不改变调仓算法或网关。
+- 读写分离：创建只落 `PENDING` 申请；交割、持仓、模拟网关和终态仍由 Phase 1 既有 `Decisions`/`Positions`/`TeachingGateway` 处理。`Decisions` 在既有事务中同步明细状态，`Corrections` 调用 `createCorrection` 保留失败交割来源。
+- 时间与精度：新 API 使用 `Instant`（ISO-8601 UTC）读写 `TIMESTAMP(6)`；Hikari 连接初始化 `SET time_zone = '+00:00'` 与连接串 `connectionTimeZone=UTC` 对齐，避免 JDBC 时间偏移。金额、净值、份额、权重分别使用 BigDecimal 与 DECIMAL，公共规范见 [DATABASE.md](DATABASE.md)。
+- 前端：`/trade-order` 使用独立 `TradeOrderList.vue`，`/trade-order/:id(\\d+)` 使用 `TradeOrderDetail.vue`，其余四条业务路由继续共用 `Trading.vue`；`App.vue` 将详情路径归并到交易单标签。详见 [Phase 2 独立日志](../development/logs/trade-order/2026-12-21-phase-2-trade-order.md)。
+
+> 修改者签名：潘宇涵（Pan，成员 A）　|　修改时间：2026-12-21 10:12:34 +08:00
+
+## 审查修复：统一交易政策与计划范围（2026-12-22）
+
+- 基金交易限制收敛到 `order/service/FundTradeValidator`：公共命令、旧 `Orders.createInternal` 与 `settlement/Decisions` 执行前复核共用，不在各入口复制规则。创建失败整笔回滚；执行复核在锁单/锁账户后、网关受理前，失败保留待处理且不产生持仓/交割变化。组件只依赖公共 `FundQueryService` 与 `order.Leg`，未新增跨模块 Mapper 访问。
+- `rebalance_plan_account` 是 A 协调的计划账户范围快照，由所有计划制单共用的 `Orders.createInternal` 在订单事务内登记；`TradeOrderCommandServiceImpl.resolveSource` 用其限制公共创建只引用原计划账户。B/C 的算法、D 的网关/交割策略未变；A 未修改 B/C 分支。
+- `V6` 使 `trade_item` 同时保存参考净值及对应日期快照，查询只读明细；历史未知日期为 null，由前端显示未知。`rejection` 与 `remark` 在表、VO、接口、页面全链路独立。详细与跨成员事项见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00

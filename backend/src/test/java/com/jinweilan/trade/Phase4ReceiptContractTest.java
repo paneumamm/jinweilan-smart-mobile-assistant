@@ -50,7 +50,10 @@ class Phase4ReceiptContractTest {
     }
 
     private long createOrder(int account, Leg... legs) {
-        return orders.create(account, null, "REBALANCE", List.of(legs), "advisor");
+        String plan = java.util.UUID.randomUUID().toString();
+        db.update("INSERT INTO rebalance_plan(id,scope,subject_id,advisor) VALUES (?, 'ACCOUNT', ?, 'advisor')",
+                plan, account);
+        return orders.create(account, plan, "REBALANCE", List.of(legs), "advisor");
     }
 
     private long orderCount(long order) {
@@ -170,6 +173,8 @@ class Phase4ReceiptContractTest {
         assertEquals("PARTIAL", decisions.decide(order, "trader", Scenario.PARTIAL, null));
         assertEquals(2, orderCount(order));
         assertEquals("PARTIAL", orderStatus(order));
+        assertEquals(List.of("SUCCESS", "FAIL"), db.queryForList(
+                "SELECT item_status FROM trade_item WHERE order_id=? ORDER BY id", String.class, order));
         var failed = db.queryForObject("SELECT s.id FROM settlement s JOIN trade_item i ON i.id=s.item_id "
                 + "WHERE i.order_id=? AND s.outcome='FAIL'", Long.class, order);
         assertNotNull(failed);
@@ -186,6 +191,8 @@ class Phase4ReceiptContractTest {
         assertNotNull(firstFailed);
 
         long retryOrder = corrections.resend(firstFailed, "F06", "advisor");
+        assertEquals(firstFailed.toString(), db.queryForObject(
+                "SELECT source_id FROM trade_order WHERE id=? AND source_type='CORRECTION'", String.class, retryOrder));
         assertEquals("FAIL", decisions.decide(retryOrder, "trader", Scenario.FAIL, null));
         assertEquals(CorrectionStatus.FAIL,
                 correctionQueries.detail(firstFailed).status());

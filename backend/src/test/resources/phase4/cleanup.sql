@@ -4,6 +4,7 @@ DELETE FROM settlement;
 DELETE FROM operation_log;
 DELETE FROM trade_item;
 DELETE FROM trade_order;
+DELETE FROM rebalance_plan_account;
 DELETE FROM rebalance_plan;
 DELETE FROM holding;
 DELETE FROM wealth_account;

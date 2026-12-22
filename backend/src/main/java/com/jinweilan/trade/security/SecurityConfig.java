@@ -51,6 +51,8 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/login").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/workspace","/api/settlements","/api/settlements/**",
                             "/api/corrections","/api/corrections/**").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.POST, "/api/orders").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/plans","/api/corrections").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders/*/decision").hasAuthority("SCOPE_trader");
                     auth.requestMatchers("/api/health").permitAll();
@@ -70,4 +72,3 @@ public class SecurityConfig {
                 })).build();
     }
 }
-
