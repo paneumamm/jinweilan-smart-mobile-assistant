@@ -137,3 +137,17 @@
 在独立工作区和专用 MySQL 8.4 库执行 Maven verify，51 项通过，失败、错误及跳过均为 0。前端 npm ci、npm run build 通过。合并账户调仓与公共制单测试清理顺序，覆盖账户并发请求和幂等回归。公共基金查询服务已随 develop 引入，账户侧旧查询的替换仍由成员 C 负责。 本次仅验证本分支与 develop 的组合，未运行浏览器人工回归或四分支联合验收。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## 2026-12-22 账户调仓 P3 接入公共基金查询
+
+在已同步 `develop` `2c7062c` 的 `feature/account-rebalance`（合并提交 `c8b83a3`）上，账户持仓查询改用 `FundQueryService.listByCodes`，删除账户侧旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量；未改接口、Flyway 迁移和前端。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|后端全量|通过|独立 MySQL 8.4.10 隔离库 `jinweilan_test`（V6），`mvn --batch-mode -Dmaven.repo.local=E:\学习\软件实训\.m2-repo -DargLine=-Djdk.attach.allowAttachSelf=true verify`：**51 通过，0 失败/错误/跳过，BUILD SUCCESS**；含 `AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项及 A 侧既有用例|
+|账户并发/清理|通过|并发 4 项在本次全量通过（同账户不同请求、同请求幂等、不同账户不阻塞、冲突无残留）；测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`holding`、`wealth_account`、`fund` 均为 0，待处理交易单最终为 0|
+|未验证|未执行|本次未重跑前端构建、浏览器页面回归与跨成员联合验收；并发结论为隔离库正确性回归，非容量压测|
+
+详见 [P3 日志](../development/logs/account-rebalance/2026-12-22-fund-query-integration.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00

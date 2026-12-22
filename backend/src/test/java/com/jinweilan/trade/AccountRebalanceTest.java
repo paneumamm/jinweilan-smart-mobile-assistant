@@ -3,8 +3,8 @@ package com.jinweilan.trade;
 import com.jinweilan.trade.modules.account.Account;
 import com.jinweilan.trade.modules.account_rebalance.AccountQueries;
 import com.jinweilan.trade.modules.account_rebalance.AccountRebalances;
-import com.jinweilan.trade.modules.fund.Fund;
-import com.jinweilan.trade.modules.fund.Funds;
+import com.jinweilan.trade.modules.fund.service.FundQueryService;
+import com.jinweilan.trade.modules.fund.vo.FundVO;
 import com.jinweilan.trade.modules.position.Position;
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AccountRebalanceTest {
     @Autowired AccountQueries queries;
     @Autowired AccountRebalances rebalances;
-    @Autowired Funds funds;
+    @Autowired FundQueryService funds;
     @Autowired JdbcTemplate db;
 
     @Test void queriesAccountsHoldingsAndBaseData() {
@@ -50,8 +50,8 @@ class AccountRebalanceTest {
         assertEquals(0,new BigDecimal("2000").compareTo(first.amount()));
         assertTrue(queries.holdings(103).isEmpty());
 
-        Map<String,Fund> fundsByCode=new HashMap<>();
-        for (var fund:funds.list()) fundsByCode.put(fund.code(),fund);
+        Map<String,FundVO> fundsByCode=new HashMap<>();
+        for (var fund:funds.listByCodes(List.of("F01","F02","F05"))) fundsByCode.put(fund.code(),fund);
         for (var code:List.of("F01","F02","F05")) {
             assertTrue(fundsByCode.containsKey(code),"缺少调仓依赖基金 "+code);
         }
