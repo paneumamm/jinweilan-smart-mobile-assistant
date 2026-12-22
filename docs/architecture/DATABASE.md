@@ -152,3 +152,13 @@ CREATE TABLE rebalance_plan_account (
 兼容入口在 .local 下生成独立的 Flyway 目录，保留旧 V3，以 3.1 执行交易单基础表变更，再应用 V4–V7。V7 对已有快照表不重复创建。保留 Flyway 校验，不删除历史、不执行 repair。升级后的旧库也需继续使用兼容入口。旧库切换分支前先核对该分支是否含兼容脚本。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## Phase 3 数据使用说明（2026-12-22，无新迁移）
+
+- Phase 3 未新增或改写任何 Flyway 脚本，继续 V1–V6；开发库/最终 A 隔离测试库最终版本 V6。`rebalance_plan_account`（V5）继续保存计划实际账户范围，但写入由统一 `TradeOrderCommandService.createPlanOrders` 的原子事务完成（先校验/锁/准备全批，再写 `rebalance_plan`→范围→订单主表/明细/CREATE日志），`Orders.create` 旧适配仍为旧手动路径登记。
+- 计划重放锁定读 `rebalance_plan`，返回原订单，不按最新持仓改范围/不新增范围行；通用追加用范围/已存在订单校验，即使终态也不得换键追加同账户。历史订单 `idempotency_hash=NULL` 仍保留，由应用重建指纹判同/异内容，无需数据回填。明细 `reference_net_value_date` 快照、NULL 未知语义不变。
+- 隔离副本模拟 B `685bc97` 时其 `V3__manual_portfolio_plan.sql` 与 A 已执行 V3 冲突；仅在临时副本重命名 `V7__manual_portfolio_plan.sql`，空测试库 V1→V7 成功，59 项后端通过。真实 B 分支尚未修改，develop 未合并；若某现有库已独立应用过 B 的 V3，需负责人确认兼容/重编号方案后再迁移，不得改已执行历史。副本内 `cleanup-test.sql` 增删 `manual_portfolio_plan` 仅为测试清理，不进入 A 交付。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00

@@ -65,3 +65,11 @@
 若历史版本 3 是 `V3__manual_portfolio_plan.sql`，请备份后使用 `.\scripts\start-backend.ps1 -LegacyPortfolioV3`，后续启动该库也需带此参数。新库及交易单 V3 库沿用原命令。详见[数据库迁移说明](docs/architecture/DATABASE.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## Phase 3 调仓交易单统一创建（2026-12-22，本地待审查）
+
+交易单模块新增 `TradeOrderAssembler` 统一装配规则与受限 Java `TradeOrderCommandService.createPlanOrders`：组合/账户计划完成选户后由订单服务原子落库计划、实际账户范围、整批 PENDING 订单主表/明细与 CREATE 日志；计划/范围/订单共同提交回滚、同 requestId 重放返回原单、终态也不可换键追加，历史无指纹订单兼容。`Plans.create` 保留原响应/算法并委托统一服务；旧 `Orders.create/createCorrection` 兼容 B 手动作业/D 差错。列表、详情、API 字段与既有权限不变，历史净值日期快照/驳回原因继续有效。A 单分支隔离测试51项、合并 B/C 的临时副本59项/前端构建通过，投顾从页面提交组合计划后双角色刷新验收通过。按指令改动仅在本地 `feature/trade-order` 工作区待审查，未提交/推送/创建PR；真实develop联调、B迁移重编号/C FundQueryService接入仍待协调，详见 [Phase 3 日志](docs/development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00

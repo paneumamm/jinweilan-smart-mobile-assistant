@@ -4,6 +4,7 @@ import com.jinweilan.trade.modules.order.dto.CreateTradeOrderRequest;
 import com.jinweilan.trade.modules.order.enums.OrderSourceType;
 import com.jinweilan.trade.modules.order.service.TradeOrderCommandService;
 import com.jinweilan.trade.modules.order.vo.TradeOrderCreatedResult;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -76,6 +77,30 @@ class TradeOrderConcurrencyTest {
         assertEquals(1, count("trade_order"));
         assertEquals(1, count("trade_item"));
         assertEquals(1, count("operation_log"));
+    }
+
+    @Test
+    void concurrentSameKeyDifferentContentLeavesOneOrderAndOneConflict() throws Exception {
+        List<Object> outcomes = runTogether(
+                () -> commands.createOrder(request(OrderSourceType.OPEN, "CONCURRENT-CONTENT", 103, "same-key-two-payloads",
+                        "内容A", List.of(subscribe("F01", "100.00")))),
+                () -> commands.createOrder(request(OrderSourceType.OPEN, "CONCURRENT-CONTENT", 103, "same-key-two-payloads",
+                        "内容A", List.of(subscribe("F01", "200.00")))));
+        List<TradeOrderCreatedResult> created = outcomes.stream().filter(o -> o instanceof TradeOrderCreatedResult)
+                .map(o -> (TradeOrderCreatedResult) o).toList();
+        List<ResponseStatusException> errors = outcomes.stream().filter(o -> o instanceof ResponseStatusException)
+                .map(o -> (ResponseStatusException) o).toList();
+        assertEquals(1, created.size(), "exactly one payload wins: " + outcomes);
+        assertEquals(1, errors.size(), "different payload on the same key must conflict: " + outcomes);
+        assertFalse(created.getFirst().duplicate(), "winner is a fresh order, not a replay");
+        assertEquals(HttpStatus.CONFLICT, errors.getFirst().getStatusCode());
+        assertTrue(errors.getFirst().getReason().contains("幂等标识已用于不同的创建请求"));
+        assertEquals(1, count("trade_order"));
+        assertEquals(1, count("trade_item"));
+        assertEquals(1, count("operation_log"));
+        assertEquals(created.getFirst().orderId(), db.queryForObject("SELECT id FROM trade_order", Long.class));
+        assertEquals(0, created.getFirst().totalAmount().compareTo(db.queryForObject(
+                "SELECT total_amount FROM trade_order WHERE id=?", BigDecimal.class, created.getFirst().orderId())));
     }
 
     @Test

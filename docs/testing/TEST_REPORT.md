@@ -64,6 +64,35 @@
 
 > 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00
 
+## Phase 2 账户调仓基础数据与查询骨架 · 2026-12-21
+
+|范围|结论|执行及证据|
+|---|---|---|
+|后端构建|通过|Maven 3.9.15 执行 `verify`，BUILD SUCCESS；共 11 项，0 失败、0 错误、4 跳过|
+|单元与探针|通过|AllocationTest 2 项、HealthTest 5 项通过|
+|新增账户调仓用例|未执行|AccountRebalanceTest 2 项因未设置 `TEST_DB_URL` 隔离库而跳过，需配置测试库后复测|
+|业务集成|未执行|WorkflowTest 2 项因同一原因跳过|
+|前端构建|通过|npm ci --ignore-scripts 安装 102 包，vue-tsc --noEmit 与 vite build 通过；沙箱限制下的替代执行方式未改项目脚本|
+|页面联调|未执行|本阶段未改前端，待隔离库就绪后回归账户调仓页面|
+
+后端 verify 额外使用 `-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱对 Mockito 自附加的限制，未修改项目配置。未验证项仅记录为未执行，不代表功能结论。
+
+> 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归（隔离库复测）
+
+|范围|结论|执行及证据|
+|---|---|---|
+|隔离库|通过|临时目录安装 MySQL 8.4.10，空库运行 Flyway V1–V2；专用用户访问 `jinweilan_test`，连接 `sslMode=REQUIRED&connectionTimeZone=UTC`|
+|后端全量|通过|Maven 3.9.15 `verify` BUILD SUCCESS，15 项全部通过：0 失败、0 错误、0 跳过；含 AllocationTest 2、HealthTest 5、WorkflowTest 2、AccountRebalanceTest 2、AccountRebalanceConcurrencyTest 4|
+|并发回归|通过|新增 4 项用例单独连续执行 3 次全部通过；同账户不同 requestId 并发返回 200/409 且仅一张待处理单；相同 requestId 返回同一订单；不同账户不被账户锁阻塞；缺失/待处理冲突无残留计划|
+|测试清理|通过|全量结束后 `trade_order`、`rebalance_plan`、`holding`、`wealth_account`、`fund` 计数均为 0|
+|P3 集成|未执行|提交前 `origin/develop` 仍为 352cd1f，`modules/fund` 仅 `package-info.java`；`FundQueryService` 未合入，待成员 A 合并后集成|
+
+`verify` 使用 `-DargLine=-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱下 Mockito 自附加限制，未修改项目配置；测试库为临时隔离实例，未使用开发库。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
+
 ## Phase 2 验收 · 2026-12-21
 
 范围：基金基础数据、交易单/明细 V3/V4 迁移、TradeOrderCommandService/QueryService、HTTP 创建/查询、基础列表/详情、兼容与文档。执行人：成员 A（自测，待负责人验收）。
@@ -114,3 +143,76 @@
 在独立工作区和专用 MySQL 8.4 库执行 Maven verify，47 项通过，失败、错误及跳过均为 0。前端 npm ci、npm run build 通过。保留组合预览、批量确认及交易单查询权限。另在临时 MySQL 以原分支 685bc97 的 V1–V3 建库，插入快照与订单后迁移至 V7，校验通过，原快照、计划账户范围与订单关联正确，再次迁移执行 0 项。 本次仅验证本分支与 develop 的组合，未运行浏览器人工回归或四分支联合验收。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## Phase 3 调仓交易单创建与联调 · 自测报告（2026-12-22，待审查）
+
+仅记录实际执行结果；A 单分支与隔离副本模拟分开，均不等于 develop 已联调或负责人验收。完整 T01–T09 请求/返回/数据库断言见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+|范围|实际结论|执行及证据|
+|---|---|---|
+|A 后端全量（官方脚本）|通过|重置隔离 `jinweilan_test` 空库后仓库根执行 `.\scripts\test-backend.ps1`，退出码0；Flyway V1–V6全部成功；`Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。含新增 Phase3PlanOrderIntegrationTest 4、Phase3PlanAtomicityTest 1，TradeOrderConcurrencyTest 由3增至4、TradePlanScopeApiTest 补401/403；其余2+5+5+5+4+4+3+4+1+5+5+1+2分布见日志|
+|T01 标准组合计划/重放/范围|通过 A|真实隔离 MySQL无测试事务：101/104各一单、计划1/范围2/明细3/日志2；总额2500/4500、快照1.2356/2026-12-18/2023.3085；同requestId返回原IDs计数不变；追加102/103均409且无新行；现金持仓前后相同|
+|T02 B 手动路径|通过（仅隔离副本模拟）|合并 B685bc97 临时副本真实 `WorkflowTest.manualPortfolioChange`、`staleManualPreview` 通过；预览只选101/104、确认/重放同IDs、金额与B分配一致；A单分支无B手动代码，不记A单独通过|
+|T03 单户102/103建仓/错配|通过 A；C模拟合并回归|t03真实库：102 REBALANCE/ACCOUNT_REBALANCE/6500/3明细；103 OPEN/source OPEN/plan关联/10000/3条SUBSCRIBE；各自重放同ID；错误账户/组合400无残留；现金持仓不变。模拟合并C AccountRebalanceTest2+并发4通过|
+|T04 同账户并发|通过 A；C并发模拟通过|TradeOrderConcurrencyTest 4项真实线程独立连接：同键同内容→原单同ID一新一重放；同键异内容→一成功一409幂等，仅1单/明细/日志；不同键→一成功一409待处理，仅1单；跨账户同键→两单。C并发4项在模拟合并通过|
+|T05 同计划跨账户失败原子性|通过 A|Phase3PlanAtomicityTest真实MySQL writer spy第二户抛异常：第一户已写后整体回滚，plan/范围/order/item/log/settlement/correction均0；重试成功plan1/范围2/订单2/明细3/日志2，重放同IDs不新增|
+|T06 基金限制/正常方向|通过 A|FundTradeRestrictionIntegrationTest5项全保留通过；F07正常申购执行/暂停赎回拒绝，F08/F09拒绝，制单后状态变化执行回滚保持PENDING；本轮T01/T03创建前后现金持仓全同、无settlement|
+|T07 驳回后重放/新键追加/新计划|通过 A|t07真实库：两单驳回后同key重放原REJECTED IDs、0 PENDING、无新行；新key原计划101 409不可追加；新requestId新计划2张新PENDING、plan2/范围4/订单4/明细6，重放稳定|
+|T08 权限/双角色页面/历史快照|通过 A|TradePlanScopeApiTest匿名401/投顾角色trader403/advisor200+重放；TradeOrderApiTest双角色；Chrome159真实UI投顾提交计划#1/#2、数据库行与前端源/类型/总额/明细一致；F01改3.0000/2026-12-21后投顾刷新重开、交易员登录列表/详情仍1.2356/2026-12-18；无应用API非2xx/JS异常|
+|T09 D差错/决策/执行前复核回归|通过 A|WorkflowTest2、TradeOrderApiTest decision兼容、FundTradeRestrictionIntegrationTest执行前F01/F02状态变化与F06失败不误标/恢复重发全部通过；D文件未改、创建不调网关不改持仓|
+|前端官方构建|通过|`frontend> npm.cmd ci --no-audit --no-fund` 退出0；`npm.cmd run build` 退出0，vue-tsc无错、1681 modules、Vite成功；Phase3未改前端源码|
+|跨分支隔离副本后端|通过（模拟）|detached worktree=be3d99e+A工作树；合并B685bc97→临时提交caeafa5，合并C f8df1a3→临时提交`2bdcf84`；B V3 manual仅副本改V7；`mvnw.cmd verify`在隔离库V1→V7后59通过0失败错误跳过（A51+B新增2+C6）；副本已清理，不属真实develop联调|
+|跨分支隔离副本前端|通过（模拟）|副本 npm ci + npm run build退出0，1687 modules transformed含B新页面与A订单页面；未在副本做浏览器验收|
+|数据库/清理|通过|A最终开发库V6业务表0、基金9；最终隔离test库V6业务表/用户0；全新验收库V1–V6+Chrome后已DROP；临时Chrome/Vite/验收后端停止、临时worktree移除；未对开发库写业务验收；Phase3无新迁移|
+
+未验证/未宣称：PR #2 仍开放，本轮按指令未 commit/push/创建 PR/合并，因此 Phase3 改动只在本机工作区（HEAD仍be3d99e）；develop 没有 A V3–V6，B/C 真实合入后的联调尚未发生，T02及跨分支59项仅为副本模拟。B 真实 V3 重号尚未在 B 分支修复、C 旧 Funds 接入仍待其完成；若已有库单独执行过 B V3 冲突版本需另行兼容/备份评审。多实例/高并发容量压测、真实交易、Phase4 状态机/异步/独立赎回/费用/净值成交均不在本轮。Flyway I06兼容提示仍存在。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## 2026-12-22 同步 develop 2c7062c
+
+在独立工作区和专用 MySQL 8.4 库执行 Maven verify，51 项通过，失败、错误及跳过均为 0。前端 npm ci、npm run build 通过。合并账户调仓与公共制单测试清理顺序，覆盖账户并发请求和幂等回归。公共基金查询服务已随 develop 引入，账户侧旧查询的替换仍由成员 C 负责。 本次仅验证本分支与 develop 的组合，未运行浏览器人工回归或四分支联合验收。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## 2026-12-22 账户调仓 P3 接入公共基金查询
+
+在已同步 `develop` `2c7062c` 的 `feature/account-rebalance`（合并提交 `c8b83a3`）上，账户持仓查询改用 `FundQueryService.listByCodes`，删除账户侧旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量；未改接口、Flyway 迁移和前端。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|后端全量|通过|独立 MySQL 8.4.10 隔离库 `jinweilan_test`（V6），`mvn --batch-mode -Dmaven.repo.local=E:\学习\软件实训\.m2-repo -DargLine=-Djdk.attach.allowAttachSelf=true verify`：**51 通过，0 失败/错误/跳过，BUILD SUCCESS**；含 `AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项及 A 侧既有用例|
+|账户并发/清理|通过|并发 4 项在本次全量通过（同账户不同请求、同请求幂等、不同账户不阻塞、冲突无残留）；测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`holding`、`wealth_account`、`fund` 均为 0，待处理交易单最终为 0|
+|未验证|未执行|本次未重跑前端构建、浏览器页面回归与跨成员联合验收；并发结论为隔离库正确性回归，非容量压测|
+
+详见 [P3 日志](../development/logs/account-rebalance/2026-12-22-fund-query-integration.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:05:09 +08:00
+
+## Phase 3 同步 develop（87b7d67）
+
+PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公共进度、任务、测试文档存在文本冲突，已保留双方记录。合并后专用隔离 MySQL 8.4 库执行 Maven verify，57 项测试全部通过（0 失败、0 错误、0 跳过），前端 npm run build 通过。本次未重新执行浏览器人工回归，B/D 分支的联合验收仍待进行。阶段状态为待 PR 审查。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:06:16 +08:00
+
+## PR #4 制单与交易执行并发死锁修复 · 复测报告（2026-12-22，待复审）
+
+审查版本 `b0c7567`，基线 `develop@87b7d67`；仅 A 订单/决策共享衔接和回归测试，无前端/迁移改动。完整证据、HTTP 请求响应、代码位置与剩余风险见 [死锁修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+|项目|实际结果|
+|---|---|
+|全量后端 `.\scripts\test-backend.ps1`（内部 Maven verify）|退出0，**Tests run: 70, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS**；隔离 MySQL `jinweilan_test` V6，无开发库业务验收写入|
+|新增 `TradeOrderDeadlockRegressionTest`|两方向各 `@RepeatedTest(5)` 共10通过；真实 MySQL/独立外部锁连接/真实服务与网关，仅有线程到达账户锁的观察屏障。未修复源码同用例：P-first 5次全部失败（P业务409，T `CannotAcquireLockException`/MySQL Deadlock），T-first 5次通过；修复后10/10通过，两方向各连续5次无死锁/锁超时|
+|新增 `TradeOrderDecisionConcurrencyTest`|3通过：两线程同单 SUCCESS 只一胜者、网关 submit/query各1、交割/日志/资产一次；下单/驳回竞争仅一终态，按胜者核对网关0或1次、无重复交割；不同账户103/102并发均成功、网关2次、各记自身资产。计数包装真实 `TeachingGateway`，不是 mock 回执|
+|真实 HTTP 修复前|`jinweilan_pr4_fix` 新库、旧 jar、投顾/交易员真实登录、独立连接持账户101锁、实际首单ID=1：P先排队新计划→409/40900“账户 101 有待处理交易单”；T执行→500/50000；服务日志 MySQL Deadlock / `CannotAcquireLockException`；DB计划1/原单PENDING/交割0/日志仅CREATE/持仓2000,6000,2000|
+|真实 HTTP 修复后|同脚本新库：P-first 5轮（实际ID2..6）P全409/40900“账户 101 有待处理交易单”、T全200/0/SUCCESS；T-first 5轮（ID7..11）P全409/40900“没有匹配且需要调整的账户”、T全200/0/SUCCESS。10轮DB均计划1/原单SUCCESS/明细SUCCESS/交割1 SUCCESS2500.00/日志CREATE+SUCCESS/持仓4500,3500,2000/现金0；服务日志死锁/锁超时/ERROR/Exception命中0；验收后停服务并DROP验收库|
+|原有回归|同账户并发制单4、计划范围/重放4+1、两户写入失败原子回滚1、基金暂停/停用/驳回/恢复5、既有工作流2、旧差错重发/执行等全部保留并随最终70项通过；未删除并发断言、未降级为跳过|
+|前端/未验证|无前端源码改动，本次未重跑 npm ci/build/浏览器；PR #4 原版记录保留。未验证真实外部网关/异步/高并发容量；外层 RR 包裹决策的未来调用方需先锁后读，D `Corrections.resend` 首轮联合锁定在账户锁之前的既有路径未改，留待 D/A 后续审查|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00

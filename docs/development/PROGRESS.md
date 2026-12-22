@@ -28,6 +28,18 @@ Phase 1 教学版已完成开发验证，需求规则待小组评审。当前本
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
 
+## 2026-12-21 账户调仓 Phase 2
+
+成员 C 完成基础数据与查询服务（Funds、Accounts、Positions）、AccountQueries 只读门面及 AccountRebalances 单户制单骨架；`scope=ACCOUNT` 经 TradeController 进入骨架后继续复用 Plans/Allocation。后端编译与非数据库测试通过，前端类型检查与构建通过。新增隔离库用例因本机未配置 TEST_DB_URL 跳过，待复测；账户调仓状态 REVIEW。见 [Phase 2 日志](logs/account-rebalance/2026-12-21-phase2.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归
+
+成员 C 完成同账户并发制单修复：`AccountRebalances.create` 先锁账户再建立读快照；`AccountRebalanceTest` 移除基金总数 6 的硬编码；新增 `AccountRebalanceConcurrencyTest` 4 项。隔离 MySQL 8.4.10 空库复测后端全量 15 项全部通过，并发用例单独连续 3 次通过；P2-C-01 由 REVIEW 更新为 DONE。P3 集成阻塞：`origin/develop` 尚未合入成员 A 的 `FundQueryService`，待合并后再接入并清理重复查询。见 [修复日志](logs/account-rebalance/2026-12-22-concurrency-fix.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
+
 ## Phase 2 基础数据与模块骨架 · 2026-12-21
 
 按成员 A 的 Phase 2 开发提示词在 `feature/trade-order` 增量完成并自测；阶段整体为 `REVIEW`（实现和实际验证完成，等待负责人验收，不自动开始 Phase 3）。开发与自测完成后，经用户明确授权提交并推送至 `feature/trade-order`，未合并到 `develop` 或 `main`。
@@ -59,3 +71,46 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [审查修复日志](logs/trade-order/2026-12-22-review-fixes.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 调仓交易单创建与联调 · 2026-12-22
+
+状态：**REVIEW（实现/自测/隔离模拟完成，待负责人审查与授权交付）**。A 工作区改动未提交/推送，PR #2 仍 open@be3d99e；不宣称 develop 已联调或阶段验收完成。
+
+|范围|状态|成果/证据|
+|---|---|---|
+|A 单分支订单侧|REVIEW|TradeOrderAssembler 唯一装配规则，公共单笔/计划批次/旧 Orders 适配共用；新增原子 createPlanOrders；Plans.create 保留算法委托统一服务；归属/范围/历史指纹/终态追加保护补齐|
+|A 后端/前端验证|DONE（自测）|官方 scripts/test-backend.ps1：51通过/0失败错误跳过；npm ci + npm run build通过；全新隔离库V1–V6+Chrome投顾真实UI提交计划→双角色列表/详情→基金更新后历史快照不变|
+|A/B/C 隔离副本模拟|DONE（仅模拟）|B685bc97+C f8df1a3 合并临时副本，B V3→V7，59后端通过（含B手动作业真实测试、C并发4）、前端构建1687 modules通过；临时副本/验收库已清理，非develop联调|
+|真实 develop/PR交付|BLOCKED/待授权|PR#2未合并；按指令未提交/推送/建PR/合并。T01/T03–T09 A有证据，T02仅模拟副本真实B路径通过；详见 Phase 3 日志|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
+
+## 账户调仓 P3 集成进展 · 2026-12-22
+
+|项目|状态|结果/证据|
+|---|---|---|
+|P3 公共基金查询接入|DONE|已同步 `develop` `2c7062c`（合并提交 `c8b83a3`）；`Positions.list` 改用 `FundQueryService.listByCodes`，删除账户侧旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量；并发修复保持不变|
+|验证/文档|DONE|隔离 MySQL 8.4 + V6 下后端 verify 51 项全部通过（0 失败/错误/跳过），含账户查询 2 项与并发 4 项；测试后隔离库待处理交易单 0；未重跑前端/浏览器/跨成员联合验收；模块文档、任务、问题、测试报告与 P3 日志已追加 hc 签名|
+
+详见 [P3 日志](logs/account-rebalance/2026-12-22-fund-query-integration.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:05:09 +08:00
+
+## PR #4 并发死锁修复 · 2026-12-22（待复审）
+
+状态：**本地修复与自测完成，待负责人复审；PR #4 暂缓合并，提交/推送/合并另等授权**。审查版 `b0c7567` / develop `87b7d67`；保留 `stash@{0}` 的 Phase 4 WIP 和 D 逻辑不动，未启动新阶段。
+
+|事项|结果|
+|---|---|
+|根因/修复|执行原订单→账户锁与制单账户→订单锁反向。`Decisions` 改为真实最外层 RC、无锁定位账户→账户行锁→订单 PENDING 锁定读复核；`Orders` 仅新增只读 `findAccountId`，其余不变|
+|回归证据|新增死锁两方向各5共10项：原版 P-first 5失败/T-first 5通过，修复后10/10；新增决策并发3项通过；真实 HTTP 旧版 P409/T500，修复后两方向各5轮 T200 SUCCESS/P409正确原因、DB唯一成功终态、日志无死锁/锁超时/ERROR|
+|全量验证|`scripts/test-backend.ps1` 最终70通过、0失败、0错误、0跳过，BUILD SUCCESS；隔离测试库 V6，验收库已清理、开发库未写入|
+|Git|HEAD/origin仍 `b0c7567`，仅 Orders/Decisions两源码修改 + 两新测试 + 文档本地未提交；无前端/迁移改动；`stash@{0}` Phase4 WIP保留|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
