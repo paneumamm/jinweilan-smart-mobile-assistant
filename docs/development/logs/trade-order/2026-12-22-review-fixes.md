@@ -138,7 +138,7 @@
 
 - 未与 B/C 直接通信确认；仅核对远程提交并记录契约/集成建议。B/C 分支未合并进本分支，三方合并后的编译/测试、C 的 `Funds` 替换与 B 的 V3 迁移重编号需由对应成员/负责人联调确认，不宣称已联调通过。
 - 未对开发库执行写业务数据验收；开发库只做备份后的 DDL 迁移。性能/高并发压测、真实资金/外部行情、完整状态机与冲正仍不在本轮范围。
-- 交付方式：本轮在 `feature/trade-order` 提交并推送功能分支；不直接推 `develop`/`main`、不合并 PR。PR 提交/审核按用户授权与远程托管平台实际能力另行执行，建议先审查 A 再集成 C。
+- 交付方式：本轮改动已提交并推送到 `feature/trade-order`，提交 `5f6ce0d`（`fix(trade-order): enforce fund limits and plan account scope`）；已创建开放 PR **#2**：https://github.com/paneumamm/jinweilan-smart-mobile-assistant/pull/2 ，base `develop`、head `feature/trade-order`。未直接推 `develop`/`main`，未合并 PR；建议先审查 A 再集成 C，通过审查/联调后由有权限的负责人按流程合并。
 
 ## 九、指令验收对照
 
@@ -154,4 +154,4 @@
 |隔离库全量后端、前端构建、双角色页面、清理|PASS|45 项后端、npm build、Chrome 双角色；验收库已 DROP，开发库业务表 0|
 |文档日志签名 Pan+时间|PASS|本日志及同步文档；旧历史保留|
 
-> 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+> 修改者签名：Pan　|　修改时间：2026-12-22 18:53:54 +08:00
