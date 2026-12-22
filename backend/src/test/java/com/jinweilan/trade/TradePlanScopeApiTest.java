@@ -45,8 +45,17 @@ class TradePlanScopeApiTest {
     @Test
     void planOnlyAllowsOriginalAccountsAndSameRequestIdReturnsOriginalOrders() throws Exception {
         String token = login("advisor");
+        String traderToken = login("trader");
         UUID requestId = UUID.randomUUID();
         Map<String, Object> planBody = Map.of("scope", "PORTFOLIO", "subject", 1, "requestId", requestId);
+        request(null, post("/api/plans").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(planBody)), 401)
+                .andExpect(jsonPath("$.code").value(40100));
+        request(traderToken, post("/api/plans").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(planBody)), 403)
+                .andExpect(jsonPath("$.code").value(40300));
+        assertEquals(0, count("rebalance_plan"));
+        assertEquals(0, count("trade_order"));
         JsonNode created = data(request(token, post("/api/plans").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(planBody)), 200));
         assertEquals(2, created.size());
