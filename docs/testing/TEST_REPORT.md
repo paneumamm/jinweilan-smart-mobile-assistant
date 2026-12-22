@@ -58,6 +58,35 @@
 
 > 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00
 
+## Phase 2 账户调仓基础数据与查询骨架 · 2026-12-21
+
+|范围|结论|执行及证据|
+|---|---|---|
+|后端构建|通过|Maven 3.9.15 执行 `verify`，BUILD SUCCESS；共 11 项，0 失败、0 错误、4 跳过|
+|单元与探针|通过|AllocationTest 2 项、HealthTest 5 项通过|
+|新增账户调仓用例|未执行|AccountRebalanceTest 2 项因未设置 `TEST_DB_URL` 隔离库而跳过，需配置测试库后复测|
+|业务集成|未执行|WorkflowTest 2 项因同一原因跳过|
+|前端构建|通过|npm ci --ignore-scripts 安装 102 包，vue-tsc --noEmit 与 vite build 通过；沙箱限制下的替代执行方式未改项目脚本|
+|页面联调|未执行|本阶段未改前端，待隔离库就绪后回归账户调仓页面|
+
+后端 verify 额外使用 `-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱对 Mockito 自附加的限制，未修改项目配置。未验证项仅记录为未执行，不代表功能结论。
+
+> 修改者签名：hc　|　修改时间：2026-12-21 10:51:40 +08:00
+
+## 2026-12-22 账户调仓并发回归（隔离库复测）
+
+|范围|结论|执行及证据|
+|---|---|---|
+|隔离库|通过|临时目录安装 MySQL 8.4.10，空库运行 Flyway V1–V2；专用用户访问 `jinweilan_test`，连接 `sslMode=REQUIRED&connectionTimeZone=UTC`|
+|后端全量|通过|Maven 3.9.15 `verify` BUILD SUCCESS，15 项全部通过：0 失败、0 错误、0 跳过；含 AllocationTest 2、HealthTest 5、WorkflowTest 2、AccountRebalanceTest 2、AccountRebalanceConcurrencyTest 4|
+|并发回归|通过|新增 4 项用例单独连续执行 3 次全部通过；同账户不同 requestId 并发返回 200/409 且仅一张待处理单；相同 requestId 返回同一订单；不同账户不被账户锁阻塞；缺失/待处理冲突无残留计划|
+|测试清理|通过|全量结束后 `trade_order`、`rebalance_plan`、`holding`、`wealth_account`、`fund` 计数均为 0|
+|P3 集成|未执行|提交前 `origin/develop` 仍为 352cd1f，`modules/fund` 仅 `package-info.java`；`FundQueryService` 未合入，待成员 A 合并后集成|
+
+`verify` 使用 `-DargLine=-Djdk.attach.allowAttachSelf=true` 以绕开当前沙箱下 Mockito 自附加限制，未修改项目配置；测试库为临时隔离实例，未使用开发库。
+
+> 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
+
 ## Phase 2 验收 · 2026-12-21
 
 范围：基金基础数据、交易单/明细 V3/V4 迁移、TradeOrderCommandService/QueryService、HTTP 创建/查询、基础列表/详情、兼容与文档。执行人：成员 A（自测，待负责人验收）。
@@ -127,3 +156,17 @@
 未验证/未宣称：PR #2 仍开放，本轮按指令未 commit/push/创建 PR/合并，因此 Phase3 改动只在本机工作区（HEAD仍be3d99e）；develop 没有 A V3–V6，B/C 真实合入后的联调尚未发生，T02及跨分支59项仅为副本模拟。B 真实 V3 重号尚未在 B 分支修复、C 旧 Funds 接入仍待其完成；若已有库单独执行过 B V3 冲突版本需另行兼容/备份评审。多实例/高并发容量压测、真实交易、Phase4 状态机/异步/独立赎回/费用/净值成交均不在本轮。Flyway I06兼容提示仍存在。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## 2026-12-22 同步 develop 2c7062c
+
+在独立工作区和专用 MySQL 8.4 库执行 Maven verify，51 项通过，失败、错误及跳过均为 0。前端 npm ci、npm run build 通过。合并账户调仓与公共制单测试清理顺序，覆盖账户并发请求和幂等回归。公共基金查询服务已随 develop 引入，账户侧旧查询的替换仍由成员 C 负责。 本次仅验证本分支与 develop 的组合，未运行浏览器人工回归或四分支联合验收。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:05:09 +08:00
+
+## Phase 3 同步 develop（87b7d67）
+
+PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公共进度、任务、测试文档存在文本冲突，已保留双方记录。合并后专用隔离 MySQL 8.4 库执行 Maven verify，57 项测试全部通过（0 失败、0 错误、0 跳过），前端 npm run build 通过。本次未重新执行浏览器人工回归，B/D 分支的联合验收仍待进行。阶段状态为待 PR 审查。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:06:16 +08:00
