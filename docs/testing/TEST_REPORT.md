@@ -210,6 +210,16 @@
 
 > 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
 
+## Phase 6 系统联调与全链路测试 · 实测报告（2026-12-23，Pan，待审查）
+
+Phase5 集成已先提交推送 `2a93b32`。Phase6 新增 `Phase6FullChainIntegrationTest`，使用 MockMvc 真实HTTP接口+隔离真实MySQL提交、无测试事务回滚，2项通过：
+
+- 标准 PORTFOLIO 计划（101/104，同requestId重放同ID）→101整单驳回trim原因且无交割→104两腿PARTIAL仅成功腿入账→D失败的F05腿查询/同类替代/F06重发新CORRECTION待处理→交易员再次SUCCESS仅原失败腿F02→F06 1000划转、原PARTIAL与原失败保留→历史可追溯/重复决策409/无重复交割。最终订单3、交割3（2SUCCESS/1FAIL）、correction_record1、日志6；104最终持仓F014500/F023500/F051000/F061000、现金0；C workspace读到相同快照与9只基金。
+- 权限矩阵：匿名只读业务401；投顾决策403；交易员投顾写入口全部403；两角色业务只读均200；所有被拒写后无额外计划/范围/订单/明细/交割/差错/日志，原单PENDING。
+- 最终隔离后端全量 **124通过，0失败，0错误，0跳过，BUILD SUCCESS**（新增2+此前122）。Phase6无生产前端变更，沿用Phase5已推送最终 `npm ci`/build 1698模块结果；Phase5真实HTTP/Chrome证据属同一生产代码。未验证项/风险与证据见 [Phase6日志](../development/logs/trade-order/2026-12-23-phase-6-integration-testing.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:50:51 +08:00
+
 ## Phase 3 调仓交易单创建与联调 · 自测报告（2026-12-22，待审查）
 
 仅记录实际执行结果；A 单分支与隔离副本模拟分开，均不等于 develop 已联调或负责人验收。完整 T01–T09 请求/返回/数据库断言见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
@@ -306,3 +316,18 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:50:51 +08:00
+
+## Phase 6 独立复审（最新版联合候选）
+
+|项目|结果|
+|---|---|
+|基线与范围|A 2a93b32 + 最新 C aa6db44 + 本地 Phase6 测试；隔离副本，公共权限/路由冲突已解决|
+|后端|145项，失败0、错误0、跳过0；真实MySQL 8.4，V1–V7迁移；BUILD SUCCESS|
+|前端|npm ci、npm run build通过，1702模块|
+|HTTP|匿名401、角色越权403、计划重放、组合驳回/部分成功、失败腿F06重发成功、账户103建仓与预览、手动组合批量调整、资产守恒和历史查询通过|
+|验收边界|模拟合并态已验证；正式develop合并、完整浏览器人工回归和负责人验收尚未执行|
+|证据|.local/phase6-review-aa6db44/ 下 verify.log、frontend-build.log、http.log、http-manual.log、integration-candidate.patch|
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 19:33:53 +08:00
