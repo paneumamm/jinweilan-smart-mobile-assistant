@@ -18,7 +18,9 @@ const router = createRouter({
       component: () => import('../views/trade-order/TradeOrderList.vue') },
     { path: '/trade-order/:id(\\d+)', meta: { title: '交易单详情' },
       component: () => import('../views/trade-order/TradeOrderDetail.vue') },
-    ...entries.filter(entry => entry.path !== '/trade-order').map(({ path, title, desc }) => ({
+    { path: '/account-rebalance', meta: { title: '账户调仓', desc: '对比指定账户的实际持仓和目标配置，单独制定计划。' },
+      component: () => import('../views/account/AccountRebalance.vue') },
+    ...entries.filter(entry => entry.path !== '/trade-order' && entry.path !== '/account-rebalance').map(({ path, title, desc }) => ({
       path, meta: { title, desc }, component: () => import('../views/Trading.vue')
     })),
     { path: '/login', redirect: '/login/advisor' },

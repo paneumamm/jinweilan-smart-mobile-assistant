@@ -50,6 +50,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.POST, "/api/login").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/workspace").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.GET, "/api/account-rebalances/*/preview").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/plans","/api/corrections").hasAuthority("SCOPE_advisor");

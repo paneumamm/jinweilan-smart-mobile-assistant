@@ -202,3 +202,20 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
+
+## 2026-12-23 账户调仓 Phase 3 自测
+
+范围：持仓对比、单户调仓预览与校验、专用账户调仓页面。执行：成员 C 自测，待页面人工验收和 PR 审查。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|后端编译|通过|Maven `test-compile` 成功（78 个主源文件、20 个测试源文件）|
+|隔离库|通过|临时英文路径启动独立 MySQL 8.4.10 空库 `jinweilan_test`，专用 `jinweilan_test` 用户；Flyway 首次应用 6 个迁移到 V6|
+|后端全量|通过|Maven `verify` BUILD SUCCESS，**Tests run: 75, Failures: 0, Errors: 0, Skipped: 0**；含新增 `AccountRebalancePreviewTest` 5 项（102 调仓预览、103 现金建仓、待处理单阻止制单、基金暂停申购与权重和错误、缺失账户冲突），及 `AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项和既有回归|
+|测试清理|通过|测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`fund`、`holding`、`wealth_account` 计数均为 0|
+|前端|通过|`npm ci --no-audit --no-fund --ignore-scripts` 退出 0（102 个包）；`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）|
+|未验证|未执行|未执行浏览器人工页面回归、跨成员联合联调和容量压测；本次无新增迁移、未改 `Allocation`/`Plans`/`Orders` 与 `POST /api/plans` 契约|
+
+详细改动与证据见 [Phase 3 日志](../development/logs/account-rebalance/2026-12-23-phase3.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00

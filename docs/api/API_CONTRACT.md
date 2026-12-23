@@ -247,3 +247,24 @@ public record PlanOrderBatchResult(String planId, PlanScope scope, int subjectId
 - 最小可运行 Java 示例、T01–T09 逐项请求/返回/数据库计数见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)；HTTP 现有 `/api/plans` 示例仍 `{"scope":"PORTFOLIO","subject":1,"requestId":"<UUID>"}`，成功 `data:[1,2]`，相同 body 重试返回同数组。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## 账户调仓 Phase 3 增量契约（2026-12-23，成员 C）
+
+本节为 C 账户调仓新增只读预览接口说明，前文 Phase 1/2/3 契约保留；`POST /api/plans`、`GET /api/workspace`、交易单查询格式均不变。
+
+### 1. 调仓预览
+
+|方法与路径|角色|输入|成功 data|
+|---|---|---|---|
+|GET `/account-rebalances/{account}/preview`|advisor、trader|路径 `account` 为正整数账户 ID|`AccountRebalancePreview`|
+
+`AccountRebalancePreview` 字段：`accountId`、`accountName`、`portfolioId`、`cash`、`cashWeight`、`targetCash`、`totalAssets`、`matches`、`kind`（`OPEN`/`REBALANCE`/`NONE`）、`rows`、`trades`、`hasPendingOrder`、`executable`、`issues`。
+
+- `rows[]`：`fundCode`、`fundName`、`category`、`actualAmount`、`actualWeight`、`targetWeight`、`targetAmount`、`deviationAmount`、`deviationWeight`、`status`（`BALANCED`/`UNDER`/`OVER`/`MISSING`/`EXTRA`）。金额两位小数，占比按总资产计算并保留六位小数。
+- `trades[]`：`source`（现金申购为 `null`）、`target`、`amount`、`referenceNetValue`、`quantity`（按参考净值折算的估算份额，目标净值不可用时为 `null`）。
+- `executable=true` 表示无校验问题、无待处理交易单且存在交易指令；存在待处理交易单时 `issues` 包含 `账户 {id} 有待处理交易单，请先处理后再调仓`。
+- 账户不存在返回 409/40900（`财富账户不存在`），与既有 `POST /api/plans` 的账户冲突口径一致。预览只读，不创建交易单、不修改现金或持仓。
+- 校验覆盖：权重合计必须为 1、基金数据缺失、目标净值为空或非正、现金不足、来源基金可用持仓不足、金额正数且最多两位小数、参考份额精度与范围、基金有效性和申赎限制、权重合法但无需调仓、空账户资产为 0 等；具体原因通过 `issues` 返回。
+- 权限：`SecurityConfig` 为 `GET /api/account-rebalances/*/preview` 增加 `SCOPE_advisor`、`SCOPE_trader`；确认制单仍通过 `POST /api/plans`，`scope=ACCOUNT`、`subject=accountId`、`requestId` 为 UUID，仅投顾可调用。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
