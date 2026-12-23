@@ -235,3 +235,21 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 详细改动与证据见 [Phase 4 日志](../development/logs/account-rebalance/2026-12-23-phase4.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
+
+## 2026-12-23 账户调仓 Phase 5 自测
+
+范围：唯一记账契约下的持仓更新与重复回执回归验证、A Phase 5 记账路径临时副本联调验证。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库|通过|独立 MySQL 8.4.10（`E:\dsh-mysql\mysql-8.4.10-winx64`，数据目录 `E:\dsh-mysql\data`），专用用户 `jinweilan_test`；空库 `jinweilan_test` 按服务器默认 `utf8mb4_0900_ai_ci` 创建，Flyway 应用 6 个迁移到 V6|
+|新增 C 侧回归|通过|`AccountRebalancePhase5PostingTest` 4 项通过：SUCCESS 决策只记账一次且重复决策 409 不改资产、PARTIAL 仅成功明细记账且重放 409、并发重复决策仅一胜且 409、重复交割回执行触发唯一约束且资产不变|
+|后端全量（当前分支）|通过|Maven `verify` BUILD SUCCESS，**Tests run: 81, Failures: 0, Errors: 0, Skipped: 0**（含新增 4 项及既有账户调仓/交易单回归）|
+|跨分支临时副本|通过|仓库外复制 A `feature/trade-order@2a93b32` 快照到 `E:\dsh-trade-order-p5`，只新增本测试；重置隔离库后 Maven `verify` BUILD SUCCESS，**Tests run: 126, Failures: 0, Errors: 0, Skipped: 0**，覆盖 A `Decisions → SettlementReceipts.ingest → Positions.transfer` 路径；A/D 尚未合入 `develop`|
+|测试清理|通过|验证后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`settlement`、`holding`、`wealth_account`、`fund`、`portfolio`、`operation_log` 计数均为 0|
+|前端|通过（未改前端）|`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）；本次无前端源码改动|
+|未验证|未执行|浏览器人工页面回归、容量压测、A/D 合入 `develop` 后的完整联调；当前分支仍使用已合入的旧决策契约|
+
+详细改动与证据见 [Phase 5 日志](../development/logs/account-rebalance/2026-12-23-phase5.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00

@@ -138,3 +138,15 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [Phase 4 日志](logs/account-rebalance/2026-12-23-phase4.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
+
+## 2026-12-23 账户调仓 Phase 5
+
+|项目|状态|结果/证据|
+|---|---|---|
+|唯一记账路径与重复回执验证|DONE（自测）|新增 `AccountRebalancePhase5PostingTest` 4 项：SUCCESS 单次记账、PARTIAL 仅成功明细记账、并发重复决策仅一胜且 409、重复交割回执行唯一约束拒绝；隔离库全量 81 项通过（0 失败/错误/跳过）；未改生产代码、迁移、共享契约和前端|
+|跨分支记账路径验证|DONE（临时副本自测，待 A/D 合并后复测）|A `feature/trade-order@2a93b32` 临时快照复制本测试后，`Decisions → SettlementReceipts.ingest → Positions.transfer` 路径全量 126 项通过；A/D 尚未合入 `develop`，未合并分支|
+|未验证/下一步|—|待 A/D 合入 `develop` 后按合并态复测；未执行浏览器人工页面回归与容量压测；不自动推进下一阶段|
+
+详见 [Phase 5 日志](logs/account-rebalance/2026-12-23-phase5.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00

@@ -53,3 +53,9 @@ P1-06 已覆盖 102 独立调仓、103 建仓及驳回。个别账户限制待�
 账户调仓页面在存在待处理交易单时每 5 秒自动刷新预览与账户调仓历史，并展示最近刷新时间；状态更新后自动解除待处理提示和制单禁用。确认仍通过 `POST /api/plans`（scope=ACCOUNT）并保持 `requestId` 幂等，不改实际持仓和现金。新增 `AccountRebalancePhase4IntegrationTest` 2 项，通过真实 MockMvc HTTP 串联制单、交易单列表状态查询和交易员决策：验证制单不改持仓/现金、待处理单阻止重复制单并在预览给出原因、SUCCESS 后只交割一次且历史状态同步为 SUCCESS、重复决策返回 409；验证驳回和执行失败不改持仓并释放账户可重新制单。隔离 MySQL 8.4.10 全量 77 项通过，前端 `npm run build` 通过，测试后隔离库清理。A 的 Phase 4/5（如订单日志接口和新决策契约）尚未合入 `develop`，本次基于当前分支已合入的 A Phase 3 交易单/决策契约验证；未执行浏览器人工回归，跨成员完整联调待 A 合并后复测。详见 [Phase 4 日志](../development/logs/account-rebalance/2026-12-23-phase4.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
+
+### 2026-12-23 Phase 5 唯一记账契约下的持仓更新验证
+
+新增 `AccountRebalancePhase5PostingTest` 4 项，覆盖成功决策只交割一次且重复决策 409 不改资产、PARTIAL 仅成功明细入账且重放 409、并发重复决策仅一胜且 409、重复交割回执行由 `settlement(execution_id,item_id)` 唯一约束拒绝。当前分支隔离库全量 81 项通过（0 失败/错误/跳过）；未改生产代码、迁移、共享接口与前端。另将本测试复制到 A 推送的 `feature/trade-order@2a93b32` 临时快照（`Decisions → SettlementReceipts.ingest → Positions.transfer` 记账路径）验证，全量 126 项通过；A/D 分支尚未合入 `develop`，该结果仅为临时副本联调自测，待合并后复测。`Positions.transfer` 自身不做幂等，C 侧不绕过统一记账入口直接调用。详见 [Phase 5 日志](../development/logs/account-rebalance/2026-12-23-phase5.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
