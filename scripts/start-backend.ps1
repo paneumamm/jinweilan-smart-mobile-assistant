@@ -1,3 +1,4 @@
+param([switch]$LegacyPortfolioV3)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $localJava = Join-Path $root '.local/jdk21.0.13_1'
@@ -17,6 +18,7 @@ if ($useLocal -and (Test-Path $localCredential)) {
   foreach ($user in (Import-Clixml $demoFile)) {
     Set-Item "Env:DEMO_$($user.UserName.ToUpperInvariant())" ($user.GetNetworkCredential().Password)
   }
+  if ($env:JWL_DISABLE_SHORTCUTS -ne "1") { $env:JWL_LOCAL_PIN = "123456" }
   $credential = Import-Clixml $localCredential
   $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
   $env:DB_USER = $credential.UserName
@@ -24,13 +26,19 @@ if ($useLocal -and (Test-Path $localCredential)) {
 } elseif (!$env:DB_PASSWORD) {
   throw 'Set DB_PASSWORD for custom connections. See docs/development/ENVIRONMENT.md'
 }
+$originalLocations = $env:SPRING_FLYWAY_LOCATIONS
 Push-Location "$root/backend"
 try {
+  if ($LegacyPortfolioV3) {
+    $env:SPRING_FLYWAY_LOCATIONS = & "$PSScriptRoot/portfolio-v3-location.ps1"
+  }
   .\mvnw.cmd spring-boot:run
   if ($LASTEXITCODE) { throw 'Spring Boot failed' }
 } finally {
+  if ($LegacyPortfolioV3) { $env:SPRING_FLYWAY_LOCATIONS = $originalLocations }
   Pop-Location
   if ($useLocal) {
+    $env:JWL_LOCAL_PIN = $null
     $env:DEMO_ADVISOR = $null
     $env:DEMO_TRADER = $null
     $env:DB_PASSWORD = $null
@@ -38,5 +46,3 @@ try {
     $env:DB_URL = $null
   }
 }
-
-

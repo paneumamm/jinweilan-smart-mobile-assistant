@@ -81,3 +81,9 @@ Pop-Location
 本机 .\scripts\test-backend.ps1 使用独立 jinweilan_test 和 test.xml。其他机器使用隔离空库，设置 TEST_DB_URL=jdbc:mysql://127.0.0.1:3306/jinweilan_test?sslMode=REQUIRED&connectionTimeZone=UTC、TEST_DB_USER 和 TEST_DB_PASSWORD，再在 backend 执行 .\mvnw.cmd verify。未提供匹配的 URL 时 WorkflowTest 自动跳过，不能据此宣称完成集成测试。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:45:31 +08:00
+
+## 本机教学登录
+
+默认启动脚本在本机凭据模式设置 JWL_LOCAL_PIN。仅 dev、非 prod 且 server.address 为 127.0.0.1 时，tg 和 jy 配合测试口令 123456 分别使用本机原有 advisor 和 trader 凭据进行 BCrypt 验证。原密码继续有效。若要禁用简化入口，在新终端执行 $env:JWL_DISABLE_SHORTCUTS="1" 后重启后端，登录页改填原凭据。请勿将本机开发服务器暴露给其他网络用户。
+
+> 修改者签名：Pan　|　修改时间：2026-12-21 08:40:24 +08:00

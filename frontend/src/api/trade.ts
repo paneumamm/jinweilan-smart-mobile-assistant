@@ -3,6 +3,19 @@ import { ref } from 'vue'
 
 interface Session { token:string; role:'advisor'|'trader'; username:string }
 export const session = ref<Session | null>(null)
+export type ApiErrorKind = 'http' | 'timeout' | 'network'
+export class ApiError extends Error {
+  status?: number
+  code?: number
+  kind: ApiErrorKind
+  constructor(message:string, status?:number, code?:number, kind:ApiErrorKind = 'http') {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.kind = kind
+  }
+}
 export interface Leg { source:string|null; target:string; amount:number }
 export interface Account {
   id:number; name:string; portfolio_id:number; matches:boolean; preview:Leg[]
@@ -14,7 +27,7 @@ export interface Item {
 }
 export interface Workspace {
   accounts:Account[]
-  funds:{code:string; name:string; category:string}[]
+  funds:{code:string; name:string; category:string; risk_level?:string; status?:string; subscription_status?:string; redemption_status?:string}[]
   portfolios:{id:number; name:string}[]
   orders:{id:number; account_id:number; kind:string; scope:string; status:string; rejection:string; created_at:string}[]
   items:Item[]
@@ -31,7 +44,12 @@ export async function api<T>(path:string, body?:unknown):Promise<T> {
   } catch (e) {
     if (axios.isAxiosError(e)) {
       if (e.response?.status===401) session.value=null
-      throw Error(e.response?.data?.message || '连接失败，请刷新核对结果')
+      if (!e.response) {
+        const timeout = e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT'
+        throw new ApiError(timeout ? '请求超时，结果未知，请先核对当前交易单' : '网络异常，结果未知，请先核对当前交易单',
+          undefined, undefined, timeout ? 'timeout' : 'network')
+      }
+      throw new ApiError(e.response.data?.message || '请求失败，请刷新核对结果', e.response.status, e.response.data?.code, 'http')
     }
     throw e
   }
