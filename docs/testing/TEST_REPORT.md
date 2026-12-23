@@ -253,3 +253,21 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 详细改动与证据见 [Phase 5 日志](../development/logs/account-rebalance/2026-12-23-phase5.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
+
+## 2026-12-23 账户调仓 Phase 6 自测
+
+范围：账户调仓边界缺陷修复与资金不足、持仓异常、精度、权限、只读回归测试。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库|通过|独立 MySQL 8.4.10（工作区 `.local/mysql-c` 经英文 junction 启动，隔离库 `jinweilan_test`，测试账号 `jinweilan_test`）；Flyway 应用 6 个迁移到 V6，排序规则 `utf8mb4_0900_ai_ci`|
+|新增单元测试|通过|`AccountRebalancePreviewServiceUnitTest` 4 项：基金缺失与净值异常、现金/持仓不足、金额/份额精度与上限、超过 200 条明细|
+|新增集成回归|通过|`AccountRebalancePhase6Test` 6 项：无差异/零资产、资金不足与持仓异常的事务回滚及重试、精度与尾差、基金限制与金额上限、预览只读与角色权限|
+|后端全量|通过|Maven `verify` BUILD SUCCESS，**Tests run: 91, Failures: 0, Errors: 0, Skipped: 0**；首次运行 1 项因 JSON 浮点断言的 scale 丢失失败，修正测试为直接校验服务返回值后全绿|
+|测试清理|通过|验证后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`settlement`、`holding`、`wealth_account`、`fund`、`portfolio`、`operation_log` 计数均为 0|
+|前端|通过（未改前端）|`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）；本次无前端源码改动|
+|未验证|未执行|浏览器人工页面回归、容量压测、A/D Phase 4/5 合并入 `develop` 后的跨成员完整联调；当前分支仍使用已合入的交易单/决策契约|
+
+详细改动与证据见 [Phase 6 日志](../development/logs/account-rebalance/2026-12-23-phase6.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00

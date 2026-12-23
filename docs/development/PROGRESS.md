@@ -150,3 +150,15 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [Phase 5 日志](logs/account-rebalance/2026-12-23-phase5.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
+
+## 2026-12-23 账户调仓 Phase 6
+
+|项目|状态|结果/证据|
+|---|---|---|
+|回归测试与缺陷修复|DONE（自测）|修复 `AccountRebalancePreviewService` 的金额上限（单腿/交易单总金额）与 200 条明细校验，修正零资产/极小金额行状态；新增 `AccountRebalancePhase6Test` 6 项与 `AccountRebalancePreviewServiceUnitTest` 4 项，覆盖资金不足与持仓异常回滚重试、精度与尾差、基金限制、预览只读与权限|
+|验证结果|通过|隔离 MySQL 8.4.10 全量 `verify` 91 项通过（0 失败/错误/跳过），测试后隔离库业务表计数均为 0；前端 `npm run build` 通过（未改前端源码）|
+|未验证/下一步|—|A/D Phase 4/5 尚未合入 `develop`，跨成员合并态联调待其合并后复测；未执行浏览器人工回归与容量压测；不自动推进下一阶段|
+
+详见 [Phase 6 日志](logs/account-rebalance/2026-12-23-phase6.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00

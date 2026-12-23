@@ -37,6 +37,8 @@ public class AccountRebalancePreviewService {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final int WEIGHT_SCALE = 6;
     private static final int QUANTITY_SCALE = 4;
+    private static final int MAX_LEGS = 200;
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999999.99");
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("9999999999999999.9999");
 
     private final AccountQueries queries;
@@ -76,6 +78,9 @@ public class AccountRebalancePreviewService {
                 issues.add(reason(e, "无法计算调仓指令"));
             }
         }
+        if (legs.size() > MAX_LEGS) {
+            issues.add("交易明细不能超过 200 条");
+        }
 
         boolean pending = hasPendingOrder(accountId);
         if (pending) {
@@ -108,9 +113,11 @@ public class AccountRebalancePreviewService {
         Map<String, BigDecimal> targetAmounts = new TreeMap<>(holdings);
         Map<String, BigDecimal> soldByFund = new TreeMap<>();
         BigDecimal cashOut = ZERO;
+        BigDecimal tradeTotal = ZERO;
         BigDecimal targetCash = snapshot.cash();
         for (Leg leg : legs) {
             validateLeg(leg, fundMap, issues);
+            tradeTotal = tradeTotal.add(leg.amount());
             if (leg.source() == null) {
                 cashOut = cashOut.add(leg.amount());
                 targetCash = targetCash.subtract(leg.amount());
@@ -119,6 +126,9 @@ public class AccountRebalancePreviewService {
                 targetAmounts.merge(leg.source(), leg.amount().negate(), BigDecimal::add);
             }
             targetAmounts.merge(leg.target(), leg.amount(), BigDecimal::add);
+        }
+        if (tradeTotal.compareTo(MAX_AMOUNT) > 0) {
+            issues.add("交易单总金额超出允许范围");
         }
         if (cashOut.compareTo(snapshot.cash()) > 0) {
             issues.add("可用现金不足");
@@ -187,6 +197,10 @@ public class AccountRebalancePreviewService {
             issues.add("调整金额必须大于 0 且最多保留两位小数: " + leg.target());
             return;
         }
+        if (amount.compareTo(MAX_AMOUNT) > 0) {
+            issues.add("调整金额超出允许范围: " + leg.target());
+            return;
+        }
         FundVO target = fundMap.get(leg.target());
         if (target != null && target.netValue() != null && target.netValue().signum() > 0) {
             BigDecimal quantity = amount.divide(target.netValue(), QUANTITY_SCALE, RoundingMode.HALF_UP);
@@ -208,9 +222,9 @@ public class AccountRebalancePreviewService {
     }
 
     private static String status(BigDecimal actual, BigDecimal target, BigDecimal targetWeight) {
-        if (actual.compareTo(target) == 0) return "BALANCED";
-        if (targetWeight.signum() == 0) return "EXTRA";
+        if (targetWeight.signum() == 0) return actual.signum() == 0 ? "BALANCED" : "EXTRA";
         if (actual.signum() == 0) return "MISSING";
+        if (actual.compareTo(target) == 0) return "BALANCED";
         return target.compareTo(actual) > 0 ? "UNDER" : "OVER";
     }
 

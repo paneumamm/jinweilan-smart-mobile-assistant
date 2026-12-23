@@ -59,3 +59,9 @@ P1-06 已覆盖 102 独立调仓、103 建仓及驳回。个别账户限制待�
 新增 `AccountRebalancePhase5PostingTest` 4 项，覆盖成功决策只交割一次且重复决策 409 不改资产、PARTIAL 仅成功明细入账且重放 409、并发重复决策仅一胜且 409、重复交割回执行由 `settlement(execution_id,item_id)` 唯一约束拒绝。当前分支隔离库全量 81 项通过（0 失败/错误/跳过）；未改生产代码、迁移、共享接口与前端。另将本测试复制到 A 推送的 `feature/trade-order@2a93b32` 临时快照（`Decisions → SettlementReceipts.ingest → Positions.transfer` 记账路径）验证，全量 126 项通过；A/D 分支尚未合入 `develop`，该结果仅为临时副本联调自测，待合并后复测。`Positions.transfer` 自身不做幂等，C 侧不绕过统一记账入口直接调用。详见 [Phase 5 日志](../development/logs/account-rebalance/2026-12-23-phase5.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
+
+### 2026-12-23 Phase 6 账户调仓回归测试与缺陷修复
+
+修复预览与确认口径不一致的问题：`AccountRebalancePreviewService` 增加单腿金额、交易单总金额与 200 条明细上限校验（与 `TradeOrderAssembler` 一致），并修正行状态判断，目标权重非零但实际为 0（含零资产或金额舍入为 0）显示 `MISSING`，目标权重为 0 且实际为 0 显示 `BALANCED`。新增 `AccountRebalancePhase6Test` 6 项（无差异/零资产、资金不足与持仓异常事务回滚及重试、精度与尾差、基金限制与金额上限、预览只读与权限）及 `AccountRebalancePreviewServiceUnitTest` 4 项（基金/净值异常、现金/持仓不足、金额与份额精度、明细条数上限）。隔离 MySQL 8.4.10 全量 `verify` 91 项通过（0 失败/错误/跳过），前端 `npm run build` 通过；未改迁移、接口契约和前端源码。A/D Phase 4/5 尚未合入 `develop`，未执行浏览器人工回归与跨成员合并态联调。详见 [Phase 6 日志](../development/logs/account-rebalance/2026-12-23-phase6.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
