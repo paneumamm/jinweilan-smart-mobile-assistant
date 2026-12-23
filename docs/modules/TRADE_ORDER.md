@@ -124,3 +124,11 @@ P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [
 - **证据**：A 集成分支官方 verify **88通过/0失败/0错误/0跳过**；npm ci/build通过1690模块；两独立Chrome会话T12真实完成列表成功、详情驳回、单明细禁选、取消、另一终端竞争409重查、投顾刷新一致只读，无JS异常/5xx。临时模拟合并D `5ff13e2`：122项121通过，D直接回执8+6等通过，唯一失败为D旧合同对不存在账户错误文案与最新C契约不一致；前端1698模块构建通过。D尚未真实合入develop，不宣称正式联调。T01–T12逐项/数据库证据见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 与交割/差错模块收口（2026-12-23，待审查）
+
+- 本地集成分支已并入 D `settlement-correction@5ff13e2`。HTTP `Decisions.decide` 现在只负责参数/锁序/状态前置/当前基金复核/网关，回执交给 D `SettlementReceipts.ingest` 唯一完成幂等/冲突/缺项校验、交割、逐笔明细终态、成功腿持仓与订单汇总；A 不再直接写 settlement/item_status/positions。`Orders.finish` 仍唯一写主单终态+审计并执行 OrderStatePolicy，`recordItemResult` 继续共享给 D。
+- PR #4 锁序保留且扩展到 D 直接入口：`Decisions` 及 `SettlementReceipts.ingest` 均无锁定位账户→账户行锁→订单锁定读；A 最外层 RC 保持。制单/执行两方向、双执行/驳回竞争回归通过。
+- 合并 D 失败筛选/替代基金/重发单/重发历史服务与页面、权限GET只读；真实HTTP F05→F06重发成功、重复409、原FAIL三笔保留；最终后端122项全通过、前端1698模块构建、投顾Chrome三张页面证据。无需新迁移，未提交/推送，详见 [Phase 5 日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

@@ -77,3 +77,11 @@ A 维护架构和交易单，负责 develop 联调。B、C 分别负责组合和
 - 查询读模型增加订单明细数/可靠失败原因；历史独立`GET /api/orders/{id}/logs`服务端按订单分页，旧workspace保留。前端仅增量共用决策组件与列表/详情，不重做导航/样式/权限模型。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 交割/差错统一编排（2026-12-23，待审查）
+
+- A `Decisions` 成为纯HTTP决策编排/状态前置校验，最外层RC、账户→订单锁/网关位置保持；网关回执交给D `SettlementReceipts.ingest` 唯一完成幂等/冲突校验、交割入库、明细终态、成功腿Positions.transfer与汇总；`Orders.finish`仍唯一主单终态+审计，A不再直接写settlement/item_status/positions。
+- D直接入口也统一账户→订单锁。唯一记账责任：D回执服务触发持仓划转（现金申购调用C Accounts.debit，基金转换更新holding），A决定/审计不重复记账，C算法/账户数据不被改写。失败/重发/查询页面来自D本地合并，权限在Security取并集。
+- 真实HTTP 103失败→重发F06→新单SUCCESS与Chrome页面证据见 [Phase5日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。本次本地合并未提交/推送/合develop；未宣称Phase6/7或外部真实网关。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

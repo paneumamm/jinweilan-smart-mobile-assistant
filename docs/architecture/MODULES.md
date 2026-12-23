@@ -111,3 +111,9 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 |`system`/安全/前端|TradeController Decision参数由服务trim校验；GET logs两角色只读；共用`TradeOrderDecision.vue`仅交易员PENDING可操作，ApiError/详情请求序号/历史独立错误；B/C页面/算法/D差错未改|
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 模块边界更新（2026-12-23）
+
+- 上文Phase4“Decisions直接写交割/持仓、D尚未合入本地”的状态由本节更新：本地feature/trade-order已并入D 5ff13e2，`settlement.Decisions` 唯一HTTP编排并委托D `SettlementReceipts.ingest`；A不再直接写交割/持仓，D负责入账/幂等/冲突/持仓划转/交割查询/替代重发；Orders继续状态策略/终态审计/共享recordItemResult。详细文件/测试见Phase5日志。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

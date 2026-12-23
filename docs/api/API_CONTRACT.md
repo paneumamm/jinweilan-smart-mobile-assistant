@@ -1,6 +1,6 @@
 # 交易管理接口
 
-资源基址 /api，复数名词及短横线，GET 查、POST 建、PATCH 部分更新。JSON UTF-8，时间用 ISO 8601 含时区。HTTP 状态与业务 code 并用。响应 code 为整数，message 为字符串，data 为对象或 null。拟采用 page=1、size=20（上限 100），分页 data 含 items、page、size、total，按时间和 ID 稳定排序。分页尚未实现。
+资源基址 /api，复数名词及短横线，GET 查、POST 建、PATCH 部分更新。JSON UTF-8，时间用 ISO 8601 含时区。HTTP 状态与业务 code 并用。响应 code 为整数，message 为字符串，data 为对象或 null。拟采用 page=1、size=20（上限 100），分页 data 含 items、page、size、total，按时间和 ID 稳定排序。分页已用于交易单、交割单与差错处理查询接口，其余工作台快照接口仍不分页。
 
 ## 已发布的开发接口
 
@@ -40,6 +40,26 @@ TradingGateway.submitOrder 接受 orderId 和场景，返回教学回执。query
 - POST /api/portfolio-plans 接收必填 draft（完整预览请求）、previewHash 和 requestId（UUID），返回交易单编号数组。原请求重放返回原单号。持仓或配置过期、存在待处理订单、无可制单账户等业务冲突返回 409。旧 POST /api/plans 仍可按当前标准制单。
 
 > 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00
+## Phase 2 模块查询接口（成员 D，待 A 联调确认）
+
+以下为交割单与差错处理模块新增的只读接口，均需携带 `Authorization: Bearer <JWT>`，投顾与交易员均可访问；接口前缀 `/api`。分页沿用 `page=1`、`size=20`（上限 100），`data` 为 `{items,page,size,total}`，列表按时间倒序、ID 倒序。不新增或修改数据库表，复用 V2 结构。
+
+|方法与路径|输入|响应 data|
+|---|---|---|
+|GET /settlements|查询参数均可选：account 正整数账户；outcome 为 SUCCESS 或 FAIL；kind 为 OPEN、REBALANCE 或 CORRECTION；fund 为来源或目标基金代码（≤16）；category 为基金类别（≤32）；page 默认 1；size 默认 20、上限 100|SettlementView 分页对象|
+|GET /settlements/{id}|路径参数 id 为正整数交割单编号|SettlementView；不存在返回 404/40400|
+|GET /corrections|查询参数均可选：account 正整数账户；status 为重发交易单状态 PENDING、SUCCESS、PARTIAL、FAIL 或 REJECTED；page、size|CorrectionView 分页对象（重发历史）|
+|GET /corrections/failed|查询参数均可选：account；category 为基金类别（≤32）；state 为 ALL、UNRETRIED 或 RETRIED，默认 ALL；page、size|SettlementView 分页对象，固定 outcome=FAIL，并带重发信息|
+|GET /corrections/{settlementId}|路径参数 settlementId 为原失败交割单编号|CorrectionView；不存在返回 404/40400|
+|GET /corrections/{settlementId}/alternatives|路径参数 settlementId 为原失败交割单编号|替代基金数组，元素为 `{code,name,category}`；仅同类别且不同于原目标与来源；交割单不存在 404，非失败交割 409|
+
+SettlementView 字段：settlementId、executionId、itemId、orderId、orderKind、accountId、accountName、sourceCode、sourceName、targetCode、targetName、category、amount、outcome、executed、reason、settledAt、newOrderId、retryStatus、retryAdvisor、retriedAt。未重发时 newOrderId、retryStatus、retryAdvisor、retriedAt 为 null。
+
+CorrectionView 字段：settlementId、originalOrderId、accountId、accountName、sourceCode、sourceName、originalTargetCode、originalTargetName、category、amount、executed、reason、settledAt、newOrderId、targetCode、targetName、advisor、retryCreatedAt、status。status 为关联重发交易单当前状态。
+
+分页上限、非正账户/编号、非法枚举值等由控制器校验返回 400/40000；未认证仍为 401/40100。既有 `POST /api/corrections` 请求与响应保持不变。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 09:05:00 +08:00
 
 ## Phase 2 公共服务与交易单查询接口（已实现）
 
@@ -296,3 +316,11 @@ GET  /api/orders/3/logs?page=1&size=20 → 200 data {items:[CREATE…,REJECTED�
 B/C 制单调用 `createPlanOrders`、PR #4账户→订单锁序均保持；D共享契约和临时模拟结果见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 交割/差错接口集成确认（2026-12-23，待审查）
+
+- HTTP `POST /api/orders/{id}/decision` 路径/请求/成功状态/错误契约沿用 Phase4，不回退PR4锁序；网关后的回执由 D `SettlementReceipts.ingest` 唯一入账。D 直接回执契约细化：同执行号同内容重复可幂等合并（终态相同回执幂等返回），同执行号内容冲突/已有交割明细重复/不完整返回409并回滚；HTTP 终态重复仍由 A 网关前拒绝，不重复入账。
+- D 已合并的只读/重发接口：`GET /api/settlements`（account/outcome/kind/fund/category/page/size）、`GET /api/settlements/{id}`、`GET /api/corrections/failed`（account/category/state=ALL|UNRETRIED|RETRIED/page/size）、`GET /api/corrections/{settlementId}/alternatives`、`POST /api/corrections {settlement,target}` advisor、`GET /api/corrections`（account/status/page/size）、`GET /api/corrections/{settlementId}` 详情。settlements/corrections GET 两角色只读，匿名401；POST corrections匿名401/trader403/advisor成功；重复重发409/40900。字段以合并的D模型为准，无新迁移。
+- 真实HTTP例：103建仓FAIL→settlements FAIL total3；F05 settlementId3 alternatives仅F06/混合；POST resend→data2，新单#2 CORRECTION PENDING2000；重复→409；UNRETRIED2/RETRIED1；新单SUCCESS→新settlement id4 SIM-4 F06 SUCCESS executed2000，原FAIL仍3，history sid3 F05→F06 newOrder2 statusSUCCESS，现金10000→8000/新增F06持仓2000。完整见 [A Phase5日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

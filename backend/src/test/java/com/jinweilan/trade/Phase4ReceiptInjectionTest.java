@@ -126,16 +126,16 @@ class Phase4ReceiptInjectionTest {
 
         List<ReceiptCase> invalid = List.of(
                 new ReceiptCase("missing", List.of(ok("E-MISS-1", items.get(0))), "不完整"),
-                new ReceiptCase("duplicate-item", List.of(ok("E-DUP-ITEM-1", items.get(0)), ok("E-DUP-ITEM-2", items.get(0))), "重复回报"),
-                new ReceiptCase("duplicate-execution", List.of(ok("E-DUP-EXEC", items.get(0)), ok("E-DUP-EXEC", items.get(1))), "重复回报"),
+                new ReceiptCase("duplicate-item", List.of(ok("E-DUP-ITEM-1", items.get(0)), ok("E-DUP-ITEM-2", items.get(0))), "同一交割明细"),
+                new ReceiptCase("duplicate-execution", List.of(ok("E-DUP-EXEC", items.get(0)), ok("E-DUP-EXEC", items.get(1))), "同一执行编号"),
                 new ReceiptCase("cross-order", List.of(ok("E-CROSS-1", items.get(0)),
                         new Execution("E-CROSS-2", otherItem, true, new BigDecimal("100.00"), null)), "不属于该交易单"),
                 new ReceiptCase("wrong-success-amount", List.of(okWithAmount("E-AMOUNT", items.get(0), items.get(0).amount().add(new BigDecimal("0.01"))),
                         ok("E-AMOUNT-2", items.get(1))), "执行金额不符"),
                 new ReceiptCase("failed-nonzero", List.of(new Execution("E-FAIL-AMT", items.get(0).id(), false, new BigDecimal("1.00"), "失败"),
-                        ok("E-FAIL-AMT-2", items.get(1))), "失败回报的执行金额应为 0"),
+                        ok("E-FAIL-AMT-2", items.get(1))), "失败回执执行金额应为零"),
                 new ReceiptCase("failed-without-reason", List.of(new Execution("E-NO-REASON", items.get(0).id(), false, BigDecimal.ZERO.setScale(2), "   "),
-                        ok("E-NO-REASON-2", items.get(1))), "失败回报必须提供原因")
+                        ok("E-NO-REASON-2", items.get(1))), "失败回执需提供原因")
         );
         for (ReceiptCase receiptCase : invalid) {
             when(gateway.queryExecutionResult(any())).thenReturn(receiptCase.results());
