@@ -52,6 +52,18 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 隔离 MySQL 8.4.10 空库 V1–V2 复测 `verify` 15 项全部通过（0 失败、0 错误、0 跳过），P2-C-01 由 REVIEW 更新为 DONE；新增 P2-C-02 已完成，相关日志见 [并发修复记录](logs/account-rebalance/2026-12-22-concurrency-fix.md)。P3-C-01 阻塞：提交前 `origin/develop` 仍为 352cd1f，`modules/fund` 只有 `package-info.java`，未直接合并成员 A 的 feature/trade-order 分支。
 
 > 修改者签名：hc　|　修改时间：2026-12-22 18:50:47 +08:00
+## 成员 D · Phase 4–7 任务（2026-12-21）
+
+|编号|任务|状态|验收证据|
+|---|---|---|---|
+|D4-01|确认模拟回执与交易状态接口并完成交割适配|DONE|`SettlementReceipts`、`SettlementItem` 接入 `Decisions` 与 `TradingGateway`；回执契约测试通过|
+|D4-02|契约与异常测试|DONE|`Phase4ReceiptContractTest` 6 项，覆盖幂等、冲突、缺项回滚、部分成功和驳回单|
+|D5-01|交割记录与失败筛选联调|DONE|失败原因、详情、重发状态与 `UNRETRIED`/`RETRIED` 查询通过|
+|D5-02|同类替换、重发与结果跟踪|DONE|`POST /api/corrections`、替代基金、历史查询与状态跟踪通过|
+|D6-01|成功/失败/部分成功/重复回执/再次失败闭环回归|DONE|全量 `mvn verify` 41 项通过；再次失败多轮重发测试通过|
+|D7-01|页面、设计文档、测试证据与个人报告|DONE|页面筛选与重置完善、`npm run build` 通过；模块/验收文档更新并生成个人报告（未提交）|
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 12:28:48 +08:00
 
 ## Phase 2 · 基础数据与交易单模块骨架
 
@@ -102,6 +114,26 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
 
+## Phase 5 · 成员 A 交割单与差错处理集成
+
+|编号|任务|负责|状态|证据|
+|---|---|---|---|---|
+|P5-A01|合入D结果更新/查询/替代/重发服务与页面，统一HTTP决策为D回执唯一入账|A/D|DONE（待审查）|本地三方合并5ff13e2；Decisions委托SettlementReceipts；Orders状态/审计保留|
+|P5-A02|核对并统一直接回执账户→订单锁序；保留PR4双方向与Phase4并发|A/D|DONE（自测）|SettlementReceipts先findAccountId→Accounts.lock→lockForResult；122项含死锁10/并发回归通过|
+|P5-A03|真实HTTP/浏览器失败筛选、替代基金、重发新单、重复保护、成功入账/原失败保留；更新契约/证据|A|DONE（待审查）|真实103闭环见Phase5日志；Chrome3截图；npm build1698；未提交/推送，业务未确认规则留D I02|
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
+
+## Phase 6 · 成员 A 系统联调与测试
+
+|编号|任务|负责|状态|证据|
+|---|---|---|---|---|
+|P6-A01|核对五模块集成/权限并集/唯一入账/事务与锁序|A|DONE（待审查）|Phase5推送2a93b32；A Decisions→D回执唯一写，B/C/D服务/页面/权限已核对|
+|P6-A02|新增真实HTTP+真实库跨模块闭环/权限矩阵自动回归|A|DONE（自测）|Phase6FullChainIntegrationTest2通过；最终全量124通过0失败错误跳过；Phase6仅测试/文档未推送|
+|P6-A03|整理证据/剩余风险与审查记录，不自动进入Phase7/不宣称正式阶段验收|A|DONE（待审查）|Phase6日志、TEST_REPORT、证据 `.local/phase6-evidence/`；业务未确认项与真实网关/异步等继续保留|
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:50:51 +08:00
+
 ## 账户调仓 P3 公共基金查询接入 · 2026-12-22
 
 基线为已同步 `develop` `2c7062c` 的 `c8b83a3`，在 `feature/account-rebalance` 完成。
@@ -127,3 +159,33 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
+
+## Phase 4 · 成员 A 交易单下单、驳回与状态管理
+
+状态为自测完成待审查；未提交/推送/合并，不宣称阶段验收完成。
+
+|编号|任务|负责|状态|证据|
+|---|---|---|---|---|
+|P4-A01|统一状态转换/明细汇总/终态校验/审计，保留PR4锁序|A|DONE（自测）|OrderStatePolicy、Orders.finish、Decisions；Phase4DecisionIntegration7、ReceiptInjection4|
+|P4-A02|决策接口权限/参数trim/错误契约/回执校验/并发事务保护|A|DONE（自测）|Phase4ApiIntegration2、Concurrency3、ReceiptInjection4；T02/T07–T10通过|
+|P4-A03|GET /api/orders/{id}/logs按订单分页+缺失字段未知|A|DONE（自测）|TradeOrderLogVO/查询mapper/service/security；Phase4ApiIntegration.t11与Chrome历史|
+|P4-A04|TradeOrderDecision共用组件；列表/详情操作/字数校验/禁重复/409与未知刷新/历史分页失败/防串单/失败原因估算|A|DONE（自测）|组件、List/Detail、ApiError；Chrome T12两会话通过，截图6张|
+|P4-A05|T01–T12验收/全量/文档；D共享与模拟合并记录|A|DONE（待审查）|官方verify88、npm ci/build、T12实际；D模拟121/122，1旧文案待D；Phase4日志/Pan签名|
+|P4-INT|D最新回执真实合入/委托口径、D旧测试同步最新C契约、提交推送PR|D/A/负责人|待协调/授权|无真实develop D集成；未改D分支；stash备份保留；规则STOP at Phase4|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:50:51 +08:00
+
+## Phase 6 复审补充
+
+|任务|状态|证据|
+|---|---|---|
+|P6-A04 最新C分支联合审查与回归|DONE（模拟集成）|A 2a93b32 + C aa6db44；145/145，前端构建通过，保留各模块路由权限|
+|P6-A05 真实HTTP跨模块验收|DONE|标准与手动组合、单户建仓、双角色、驳回、部分成功、重发、余额与历史查询；临时服务及库清理|
+|P6-A06 正式合并及阶段验收|待授权/负责人验收|PR #7及A/D集成未进入develop；保留候选补丁、测试日志，不提前开始Phase7|
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 19:33:53 +08:00

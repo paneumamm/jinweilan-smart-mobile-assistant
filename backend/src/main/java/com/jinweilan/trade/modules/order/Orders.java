@@ -10,6 +10,7 @@ import com.jinweilan.trade.modules.order.service.TradeOrderAssembler;
 import com.jinweilan.trade.modules.order.service.TradeOrderAssembler.NormalizedItem;
 import com.jinweilan.trade.modules.order.service.TradeOrderAssembler.OrderAttributes;
 import com.jinweilan.trade.modules.order.service.TradeOrderAssembler.PreparedOrder;
+import com.jinweilan.trade.modules.order.service.OrderStatePolicy;
 import com.jinweilan.trade.modules.order.service.TradeOrderWriter;
 import java.util.List;
 import java.util.UUID;
@@ -104,27 +105,53 @@ public class Orders {
 
     /**
      * 仅用于在执行路径取得待处理单的归属账户定位信息，不加锁、不改变事务快照以外的状态。
-     * 调用方必须先按该账户取得财富账户行锁，再用 {@link #lock(long)} 的锁定读复核 PENDING 与归属。
+     * 调用方必须先按该账户取得财富账户行锁，再用 {@link #lock(long)} 的锁定读复核 PENDING 与归属；订单不存在返回 null。
      */
     public Integer findAccountId(long order) {
         var ids = db.queryForList("SELECT account_id FROM trade_order WHERE id=?", Integer.class, order);
         return ids.isEmpty() ? null : ids.getFirst();
     }
 
-    /** 锁定读待处理交易单；调用方必须已先取得该单所属账户的行锁，保持账户→订单的统一锁顺序。 */
+    public record OrderState(int accountId, String status) {}
+
+    /** 锁定任意状态的交易单，供回执幂等接收核对/终态保护；不存在按既有冲突语义返回。 */
+    public OrderState lockForResult(long order) {
+        var states = db.query("SELECT account_id,status FROM trade_order WHERE id=? FOR UPDATE",
+                (rs, row) -> new OrderState(rs.getInt("account_id"), rs.getString("status")), order);
+        require(!states.isEmpty(), "交易单不存在或已处理");
+        return states.getFirst();
+    }
+    /**
+     * D 回执归属服务（SettlementReceipts）逐笔确认结果时的共享衔接：只允许把本单 PENDING 明细更新为终态，
+     * 不修改主单/资产/交割；主单由 finish 更新。A 的 Decisions 直接写入时使用相同状态值，不重复调用此方法。
+     */
+    public void recordItemResult(long orderId, long itemId, String outcome) {
+        require(db.update("UPDATE trade_item SET item_status=? WHERE id=? AND order_id=? AND item_status='PENDING'",
+                outcome, itemId, orderId) == 1, "交易明细状态冲突");
+    }
+
+    /** 锁定待处理单；终态/不存在都在网关前以 409 拒绝。调用方须先按统一锁顺序持有账户行锁。 */
     public int lock(long order) {
-        var ids = db.queryForList("SELECT account_id FROM trade_order WHERE id=? AND status='PENDING' FOR UPDATE",
-                Integer.class, order);
-        require(!ids.isEmpty(), "交易单不存在或已处理");
-        return ids.getFirst();
+        OrderState state = lockForResult(order);
+        require(OrderStatus.PENDING.name().equals(state.status()), "交易单已处理: " + state.status());
+        return state.accountId();
     }
 
     public void finish(long order, String actor, String status, String reason) {
+        OrderStatus target;
+        try {
+            target = OrderStatus.valueOf(status);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "交易单目标状态无效");
+        }
+        OrderState state = lockForResult(order);
+        OrderStatePolicy.requireTransition(OrderStatus.valueOf(state.status()), target);
         require(db.update("UPDATE trade_order SET status=?,rejection=? WHERE id=? AND status='PENDING'",
-                status, reason, order) == 1, "交易单状态冲突");
-        if (OrderStatus.REJECTED.name().equals(status)) {
+                target.name(), reason, order) == 1, "交易单状态冲突");
+        if (target == OrderStatus.REJECTED) {
             db.update("UPDATE trade_item SET item_status='REJECTED' WHERE order_id=? AND item_status='PENDING'", order);
         }
-        audit.log(order, actor, status);
+        audit.log(order, actor, target.name());
     }
 }

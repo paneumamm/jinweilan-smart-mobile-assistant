@@ -10,6 +10,7 @@ import com.jinweilan.trade.modules.order.service.TradeOrderQueryService;
 import com.jinweilan.trade.modules.order.vo.TradeOrderCreatedResult;
 import com.jinweilan.trade.modules.order.vo.TradeOrderDetailVO;
 import com.jinweilan.trade.modules.order.vo.TradeOrderListVO;
+import com.jinweilan.trade.modules.order.vo.TradeOrderLogVO;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -55,5 +57,13 @@ public class TradeOrderController {
     @GetMapping("/{id}")
     public ApiResponse<TradeOrderDetailVO> detail(@PathVariable long id) {
         return ApiResponse.ok(queryService.getOrderById(id));
+    }
+
+    /** 订单详情操作历史：投顾/交易员只读，服务端按订单分页，不读取全量工作台日志。 */
+    @GetMapping("/{id}/logs")
+    public ApiResponse<PageResult<TradeOrderLogVO>> logs(@PathVariable long id,
+                                                         @RequestParam(required = false) Integer page,
+                                                         @RequestParam(required = false) Integer size) {
+        return ApiResponse.ok(queryService.queryOrderLogs(id, page, size));
     }
 }

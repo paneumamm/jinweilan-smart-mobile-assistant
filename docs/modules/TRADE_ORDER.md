@@ -114,3 +114,21 @@ P1-04 已验证重复提交仅交割一次。待评审驳回粒度（I03）。 [
 - 回归：[TradeOrderDeadlockRegressionTest](../../backend/src/test/java/com/jinweilan/trade/TradeOrderDeadlockRegressionTest.java) 两方向各5次真实库（旧版 P-first 5次可复现死锁、修复后10/10通过）；[TradeOrderDecisionConcurrencyTest](../../backend/src/test/java/com/jinweilan/trade/TradeOrderDecisionConcurrencyTest.java) 覆盖双执行/驳回竞争/不同账户独立与网关计数。真实 HTTP 修复前 P=409/T=500，修复后 P-first与T-first各5轮均T=200 SUCCESS、P=409业务原因正确、DB仅1计划/1成功终态/1笔交割。全量 Maven verify **70通过0失败0错误0跳过**。详见 [修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+## Phase 4 下单、驳回与状态管理（2026-12-22，自测完成待审查）
+
+- **统一状态**：[OrderStatePolicy](../../backend/src/main/java/com/jinweilan/trade/modules/order/service/OrderStatePolicy.java) 是唯一转换/汇总规则；`Orders.finish` 校验仅 PENDING→终态并条件更新主单、REJECTED 同步全明细、审计终态。`Decisions` 最外层 RC，沿用定位只读→账户行锁→订单 PENDING 锁定读复核→当前基金复核→网关；A 直接按数据库原始明细逐笔写 `settlement`/`item_status`、成功腿才 `Positions.transfer`，全在同一事务。D 最新 `SettlementReceipts` 共享衔接需要 `Orders.lockForResult(recordItemResult)`，本次保持增量兼容；真实合入/委托口径见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+- **决策契约**：`POST /api/orders/{id}/decision` 仍仅 trader/Principal，成功返回状态字符串。只接受 `scenario`∈SUCCESS/FAIL/PARTIAL/TIMEOUT 或 `rejection` 二选一；双提供/均无/未知场景/非法原因400，rejection trim后1–200保存trim原文（原备注保留）；单明细 PARTIAL 在网关前409；不存在/终态/TIMEOUT/暂停基金业务冲突409，未知状态不吞异常。回执完整性按明细ID：缺项、重复明细、重复执行号、跨单、金额/失败原因非法整笔回滚；乱序完整合法正确归属。PENDING 失败/超时/技术异常保持 PENDING/明细PENDING且资产/终态日志全回滚，可同单重试；终态重复/交叉409不重复网关/交割/日志。
+- **历史接口**：新增 `GET /api/orders/{id}/logs?page=1&size=20`，投顾/交易员只读，匿名401，不存在404，非法分页400；返回 `PageResult<TradeOrderLogVO>`（id/orderId/orderNo/actor/action/occurredAt），时间升序、id升序稳定，空历史空页；缺失字段保留 null/空，页面显示未知；原 `/api/workspace` 保留。无需迁移。
+- **查询/页面**：列表 VO 增 `itemCount`；明细 VO 增可靠交割失败原因 `failureReason`。共用 [TradeOrderDecision.vue](../../frontend/src/components/TradeOrderDecision.vue) 在列表/详情仅给交易员 PENDING 操作；确认框展示单号/来源/账户/总额/笔数/场景，单明细禁 PARTIAL；驳回表单trim字数/空值校验、取消不发请求、提交中禁重复；409/超时/网络未知分别提示并重查，成功刷新主单/明细/历史，列表保留筛选分页；详情独立历史分页/失败重试，快速切换序号防串单，失败腿显示可靠原因，份额始终标估算。
+- **证据**：A 集成分支官方 verify **88通过/0失败/0错误/0跳过**；npm ci/build通过1690模块；两独立Chrome会话T12真实完成列表成功、详情驳回、单明细禁选、取消、另一终端竞争409重查、投顾刷新一致只读，无JS异常/5xx。临时模拟合并D `5ff13e2`：122项121通过，D直接回执8+6等通过，唯一失败为D旧合同对不存在账户错误文案与最新C契约不一致；前端1698模块构建通过。D尚未真实合入develop，不宣称正式联调。T01–T12逐项/数据库证据见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 与交割/差错模块收口（2026-12-23，待审查）
+
+- 本地集成分支已并入 D `settlement-correction@5ff13e2`。HTTP `Decisions.decide` 现在只负责参数/锁序/状态前置/当前基金复核/网关，回执交给 D `SettlementReceipts.ingest` 唯一完成幂等/冲突/缺项校验、交割、逐笔明细终态、成功腿持仓与订单汇总；A 不再直接写 settlement/item_status/positions。`Orders.finish` 仍唯一写主单终态+审计并执行 OrderStatePolicy，`recordItemResult` 继续共享给 D。
+- PR #4 锁序保留且扩展到 D 直接入口：`Decisions` 及 `SettlementReceipts.ingest` 均无锁定位账户→账户行锁→订单锁定读；A 最外层 RC 保持。制单/执行两方向、双执行/驳回竞争回归通过。
+- 合并 D 失败筛选/替代基金/重发单/重发历史服务与页面、权限GET只读；真实HTTP F05→F06重发成功、重复409、原FAIL三笔保留；最终后端122项全通过、前端1698模块构建、投顾Chrome三张页面证据。无需新迁移，未提交/推送，详见 [Phase 5 日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

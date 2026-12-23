@@ -19,7 +19,12 @@ const router = createRouter({
     { path: '/trade-order/:id(\\d+)', meta: { title: '交易单详情' },
       component: () => import('../views/trade-order/TradeOrderDetail.vue') },
     ...entries.filter(entry => entry.path !== '/trade-order').map(({ path, title, desc }) => ({
-      path, meta: { title, desc }, component: () => import('../views/Trading.vue')
+      path, meta: { title, desc },
+      component: path === '/settlement'
+        ? () => import('../views/Settlement.vue')
+        : path === '/correction'
+          ? () => import('../views/Correction.vue')
+          : () => import('../views/Trading.vue')
     })),
     { path: '/login', redirect: '/login/advisor' },
     { path: '/login/:role(advisor|trader)', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
