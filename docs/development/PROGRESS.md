@@ -141,6 +141,67 @@ Phase5 已按授权提交推送 `2a93b32`。Phase6 新增真实隔离MySQL+MockM
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
 
+## 2026-12-23 账户调仓 Phase 3
+
+|项目|状态|结果/证据|
+|---|---|---|
+|持仓对比与调仓预览|DONE（自测）|新增只读预览接口 `GET /api/account-rebalances/{account}/preview`，返回总资产、现金、目标配置对比、偏差、指令预览和校验问题；新增测试 5 项，隔离 MySQL 8.4.10 全量 75 项通过（0 失败/错误/跳过）|
+|单户调仓页面|DONE（构建通过，页面待人工验收）|新增专用 `AccountRebalance.vue` 与路由，展示持仓对比、交易指令预览和账户调仓历史；确认仍通过 `POST /api/plans`（scope=ACCOUNT）生成 PENDING 交易单，不改实际持仓；`npm ci`、`npm run build` 通过|
+|未验证/下一步|—|未执行浏览器人工页面回归与跨成员联合验收；待负责人安排页面验收/PR 审查，不自动推进 Phase 4|
+
+详见 [Phase 3 日志](logs/account-rebalance/2026-12-23-phase3.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
+
+## 2026-12-23 账户调仓 Phase 4
+
+|项目|状态|结果/证据|
+|---|---|---|
+|交易单状态反馈|DONE（构建通过，页面待人工验收）|`AccountRebalance.vue` 在存在待处理交易单时每 5 秒自动刷新预览与历史，展示最近刷新时间和待处理提示；状态更新后自动恢复可制单状态，确认仍走 `POST /api/plans` 且不改持仓|
+|交易单联调与持仓不变|DONE（自测，待 A Phase 4/5 合并后复测）|新增 `AccountRebalancePhase4IntegrationTest` 2 项，MockMvc 真实 HTTP 验证制单→状态查询→决策链路、制单不改持仓/现金、SUCCESS 只交割一次、驳回/失败释放账户且不改资产；隔离库全量 77 项通过，前端构建通过|
+|未验证/下一步|—|A Phase 4/5 未合入 `develop`，其订单日志/新决策契约待合并后跨成员联调；未执行浏览器人工回归与容量压测|
+
+详见 [Phase 4 日志](logs/account-rebalance/2026-12-23-phase4.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
+
+## 2026-12-23 账户调仓 Phase 5
+
+|项目|状态|结果/证据|
+|---|---|---|
+|唯一记账路径与重复回执验证|DONE（自测）|新增 `AccountRebalancePhase5PostingTest` 4 项：SUCCESS 单次记账、PARTIAL 仅成功明细记账、并发重复决策仅一胜且 409、重复交割回执行唯一约束拒绝；隔离库全量 81 项通过（0 失败/错误/跳过）；未改生产代码、迁移、共享契约和前端|
+|跨分支记账路径验证|DONE（临时副本自测，待 A/D 合并后复测）|A `feature/trade-order@2a93b32` 临时快照复制本测试后，`Decisions → SettlementReceipts.ingest → Positions.transfer` 路径全量 126 项通过；A/D 尚未合入 `develop`，未合并分支|
+|未验证/下一步|—|待 A/D 合入 `develop` 后按合并态复测；未执行浏览器人工页面回归与容量压测；不自动推进下一阶段|
+
+详见 [Phase 5 日志](logs/account-rebalance/2026-12-23-phase5.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
+
+## 2026-12-23 账户调仓 Phase 6
+
+|项目|状态|结果/证据|
+|---|---|---|
+|回归测试与缺陷修复|DONE（自测）|修复 `AccountRebalancePreviewService` 的金额上限（单腿/交易单总金额）与 200 条明细校验，修正零资产/极小金额行状态；新增 `AccountRebalancePhase6Test` 6 项与 `AccountRebalancePreviewServiceUnitTest` 4 项，覆盖资金不足与持仓异常回滚重试、精度与尾差、基金限制、预览只读与权限|
+|验证结果|通过|隔离 MySQL 8.4.10 全量 `verify` 91 项通过（0 失败/错误/跳过），测试后隔离库业务表计数均为 0；前端 `npm run build` 通过（未改前端源码）|
+|未验证/下一步|—|A/D Phase 4/5 尚未合入 `develop`，跨成员合并态联调待其合并后复测；未执行浏览器人工回归与容量压测；不自动推进下一阶段|
+
+详见 [Phase 6 日志](logs/account-rebalance/2026-12-23-phase6.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+## 2026-12-23 账户调仓 Phase 7
+
+|项目|状态|结果/证据|
+|---|---|---|
+|页面完善与缺陷修复|DONE（自测）|`AccountRebalance.vue` 增加提示分组、加载/空态与窄屏样式；修复账户建仓单 `sourceType=OPEN` 被历史过滤导致历史为空、待处理提示为 0 的缺陷；只改前端两文件，未改迁移/接口/权限|
+|验证结果|通过|隔离 MySQL 8.4.10 后端全量 `verify` 91 项通过（0 失败/错误/跳过），测试后隔离库业务表计数为 0；`npm run build` 通过；Edge headless/CDP 自动化 10 项全通过（1440×1000 与 390×844），截图已存 `docs/testing/evidence/`|
+|未验证/下一步|—|A/D Phase 4/5 尚未合入 `develop`，合并态联调待其合入后复测；未做容量压测与正式人工验收；不自动推进下一阶段|
+|文档与报告|DONE（自测）|模块文档、TASKS、PROGRESS、TEST_REPORT、ISSUES、Phase 7 日志与个人报告已追加 `hc` 签名；PR #7 待负责人审查|
+
+详见 [Phase 7 日志](logs/account-rebalance/2026-12-23-phase7.md)、[测试报告](../testing/TEST_REPORT.md) 与 [个人报告](account-rebalance-personal-report.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00
+
 ## Phase 4 交易单下单、驳回与状态管理 · 2026-12-22（待审查）
 
 状态：**实现、自测、真实HTTP与双角色浏览器验收完成，待负责人审查；未提交/推送/合并，未启动Phase5**。本地分支恢复已停止WIP后快进至`origin/develop@0b78372`（B/C集成+PR4锁序修复），冲突已保留双方能力。
@@ -166,3 +227,5 @@ Phase5 已按授权提交推送 `2a93b32`。Phase6 新增真实隔离MySQL+MockM
 联合候选基线 A 2a93b32（含 B/D 功能）+ C aa6db44 + 本地 Phase6 回归。在隔离工作区解决权限/路由与五份文档冲突，后端145/145、前端1702模块构建通过；真实HTTP标准组合与手动组合调仓、账户预览/建仓、部分成功/驳回、差错重发和唯一入账闭环通过。阶段开发联调与验证完成，待负责人验收及正式Git合并。详情见 [Phase6日志](logs/trade-order/2026-12-23-phase-6-integration-testing.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-23 19:33:53 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 19:39:48 +08:00

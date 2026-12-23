@@ -53,6 +53,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/plans","/api/corrections",
                             "/api/portfolio-plans/preview", "/api/portfolio-plans").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*", "/api/orders/*/logs").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.GET, "/api/account-rebalances/*/preview").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders/*/decision").hasAuthority("SCOPE_trader");
                     auth.requestMatchers("/api/health").permitAll();

@@ -291,6 +291,93 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
 
+## 2026-12-23 账户调仓 Phase 3 自测
+
+范围：持仓对比、单户调仓预览与校验、专用账户调仓页面。执行：成员 C 自测，待页面人工验收和 PR 审查。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|后端编译|通过|Maven `test-compile` 成功（78 个主源文件、20 个测试源文件）|
+|隔离库|通过|临时英文路径启动独立 MySQL 8.4.10 空库 `jinweilan_test`，专用 `jinweilan_test` 用户；Flyway 首次应用 6 个迁移到 V6|
+|后端全量|通过|Maven `verify` BUILD SUCCESS，**Tests run: 75, Failures: 0, Errors: 0, Skipped: 0**；含新增 `AccountRebalancePreviewTest` 5 项（102 调仓预览、103 现金建仓、待处理单阻止制单、基金暂停申购与权重和错误、缺失账户冲突），及 `AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项和既有回归|
+|测试清理|通过|测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`fund`、`holding`、`wealth_account` 计数均为 0|
+|前端|通过|`npm ci --no-audit --no-fund --ignore-scripts` 退出 0（102 个包）；`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）|
+|未验证|未执行|未执行浏览器人工页面回归、跨成员联合联调和容量压测；本次无新增迁移、未改 `Allocation`/`Plans`/`Orders` 与 `POST /api/plans` 契约|
+
+详细改动与证据见 [Phase 3 日志](../development/logs/account-rebalance/2026-12-23-phase3.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
+
+## 2026-12-23 账户调仓 Phase 4 自测
+
+范围：账户调仓页面交易单状态反馈、制单到交易员决策的真实 HTTP 联调、计划创建与实际持仓不变验证。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库|通过|临时英文路径启动独立 MySQL 8.4.10，空库 `jinweilan_test`、专用用户，连接 `jdbc:mysql://127.0.0.1:3306/jinweilan_test?sslMode=REQUIRED&connectionTimeZone=UTC`；Flyway 应用 6 个迁移到 V6|
+|后端全量|通过|Maven `verify` BUILD SUCCESS，**Tests run: 77, Failures: 0, Errors: 0, Skipped: 0**；含新增 `AccountRebalancePhase4IntegrationTest` 2 项（制单→状态查询→SUCCESS 单次交割、驳回/FAIL 不改持仓且释放账户），及 `AccountRebalancePreviewTest` 5 项、`AccountRebalanceTest` 2 项、`AccountRebalanceConcurrencyTest` 4 项和既有回归|
+|测试清理|通过|测试后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`fund`、`holding`、`wealth_account`、`settlement` 计数均为 0|
+|前端|通过|`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）；页面新增每 5 秒待处理状态自动刷新|
+|未验证|未执行|未执行浏览器人工页面回归、与 A Phase 4/5 合并后的跨成员联调及容量压测；本次无新增迁移，未改 `POST /api/plans`、`/api/orders` 契约|
+
+详细改动与证据见 [Phase 4 日志](../development/logs/account-rebalance/2026-12-23-phase4.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
+
+## 2026-12-23 账户调仓 Phase 5 自测
+
+范围：唯一记账契约下的持仓更新与重复回执回归验证、A Phase 5 记账路径临时副本联调验证。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库|通过|独立 MySQL 8.4.10（`E:\dsh-mysql\mysql-8.4.10-winx64`，数据目录 `E:\dsh-mysql\data`），专用用户 `jinweilan_test`；空库 `jinweilan_test` 按服务器默认 `utf8mb4_0900_ai_ci` 创建，Flyway 应用 6 个迁移到 V6|
+|新增 C 侧回归|通过|`AccountRebalancePhase5PostingTest` 4 项通过：SUCCESS 决策只记账一次且重复决策 409 不改资产、PARTIAL 仅成功明细记账且重放 409、并发重复决策仅一胜且 409、重复交割回执行触发唯一约束且资产不变|
+|后端全量（当前分支）|通过|Maven `verify` BUILD SUCCESS，**Tests run: 81, Failures: 0, Errors: 0, Skipped: 0**（含新增 4 项及既有账户调仓/交易单回归）|
+|跨分支临时副本|通过|仓库外复制 A `feature/trade-order@2a93b32` 快照到 `E:\dsh-trade-order-p5`，只新增本测试；重置隔离库后 Maven `verify` BUILD SUCCESS，**Tests run: 126, Failures: 0, Errors: 0, Skipped: 0**，覆盖 A `Decisions → SettlementReceipts.ingest → Positions.transfer` 路径；A/D 尚未合入 `develop`|
+|测试清理|通过|验证后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`settlement`、`holding`、`wealth_account`、`fund`、`portfolio`、`operation_log` 计数均为 0|
+|前端|通过（未改前端）|`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）；本次无前端源码改动|
+|未验证|未执行|浏览器人工页面回归、容量压测、A/D 合入 `develop` 后的完整联调；当前分支仍使用已合入的旧决策契约|
+
+详细改动与证据见 [Phase 5 日志](../development/logs/account-rebalance/2026-12-23-phase5.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:02:13 +08:00
+
+## 2026-12-23 账户调仓 Phase 6 自测
+
+范围：账户调仓边界缺陷修复与资金不足、持仓异常、精度、权限、只读回归测试。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库|通过|独立 MySQL 8.4.10（工作区 `.local/mysql-c` 经英文 junction 启动，隔离库 `jinweilan_test`，测试账号 `jinweilan_test`）；Flyway 应用 6 个迁移到 V6，排序规则 `utf8mb4_0900_ai_ci`|
+|新增单元测试|通过|`AccountRebalancePreviewServiceUnitTest` 4 项：基金缺失与净值异常、现金/持仓不足、金额/份额精度与上限、超过 200 条明细|
+|新增集成回归|通过|`AccountRebalancePhase6Test` 6 项：无差异/零资产、资金不足与持仓异常的事务回滚及重试、精度与尾差、基金限制与金额上限、预览只读与角色权限|
+|后端全量|通过|Maven `verify` BUILD SUCCESS，**Tests run: 91, Failures: 0, Errors: 0, Skipped: 0**；首次运行 1 项因 JSON 浮点断言的 scale 丢失失败，修正测试为直接校验服务返回值后全绿|
+|测试清理|通过|验证后隔离库 `trade_order`、`trade_item`、`rebalance_plan`、`rebalance_plan_account`、`settlement`、`holding`、`wealth_account`、`fund`、`portfolio`、`operation_log` 计数均为 0|
+|前端|通过（未改前端）|`npm run build` 退出 0（vue-tsc 无错误，Vite 7.3.2 构建成功）；本次无前端源码改动|
+|未验证|未执行|浏览器人工页面回归、容量压测、A/D Phase 4/5 合并入 `develop` 后的跨成员完整联调；当前分支仍使用已合入的交易单/决策契约|
+
+详细改动与证据见 [Phase 6 日志](../development/logs/account-rebalance/2026-12-23-phase6.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+## 2026-12-23 账户调仓 Phase 7 页面与文档自测
+
+范围：账户调仓页面完善、账户建仓历史/待处理提示缺陷修复、浏览器自动化与窄屏回归、阶段文档与个人报告。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库后端全量|通过|独立 MySQL 8.4.10（工作区 `.local/mysql-c`，经临时英文 junction 启动），隔离库 `jinweilan_test`、账号 `jinweilan_test`；Maven `verify` BUILD SUCCESS，**Tests run: 91, Failures: 0, Errors: 0, Skipped: 0**；本轮未改后端源码|
+|测试后清理|通过|验证后隔离库 `fund`、`wealth_account`、`holding`、`trade_order`、`trade_item`、`rebalance_plan`、`settlement`、`sys_user` 等业务表计数均为 0；已停止 MySQL/后端/静态服务并删除临时 junction 与 Edge 配置目录|
+|前端构建|通过|`npm run build` 退出 0（`vue-tsc --noEmit` 无错，Vite 7.3.2 构建约 7.26s）；本次修改 `frontend/src/views/account/AccountRebalance.vue` 与 `frontend/src/api/account-rebalance.ts`|
+|浏览器自动化|通过|本机 Edge headless + CDP 对构建产物（`127.0.0.1:4173`，`/api` 代理至隔离库后端 8081）执行 `.local/p7-browser-check.mjs`，10/10 通过：投顾登录、103 预览可制单、确认建单后待处理 1 笔、390×844 无页面横向溢出/两列指标/工具区纵向/按钮满宽、交易员登录、交易员无确认入口、无控制台与网络错误；报告 `.local/p7-browser-report.json`（忽略目录）|
+|缺陷修复验证|通过|根因：账户建仓订单公共 `source_type=OPEN`，原按 `sourceType=ACCOUNT_REBALANCE` 查询拉不到历史；改为按 `accountId` 拉取订单，页面历史筛选 `ACCOUNT_REBALANCE`/`OPEN`，待处理计数使用全部 `PENDING`。修复后自动化确认历史出现 `/trade-order/196`、待处理提示 1 笔且投顾确认按钮禁用|
+|截图证据|已留存|`docs/testing/evidence/account-rebalance-phase7-desktop.png`（1440×1000，待处理单与历史入口）、`docs/testing/evidence/account-rebalance-phase7-mobile.png`（390 CSS px，设备缩放 2）；已人工查看截图内容|
+|未验证|未执行|A/D Phase 4/5 合入 `develop` 后的跨成员合并态联调；容量压测；正式人工验收（自动化浏览器检查不等于完整人工页面验收）|
+
+详细改动与证据见 [Phase 7 日志](../development/logs/account-rebalance/2026-12-23-phase7.md) 与 [个人报告](../development/account-rebalance-personal-report.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00
+
 > 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
 
 ## Phase 4 交易单下单、驳回与状态管理 · 自测报告（2026-12-22，待审查）
@@ -331,3 +418,5 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 |证据|.local/phase6-review-aa6db44/ 下 verify.log、frontend-build.log、http.log、http-manual.log、integration-candidate.patch|
 
 > 修改者签名：Pan　|　修改时间：2026-12-23 19:33:53 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 19:39:48 +08:00
