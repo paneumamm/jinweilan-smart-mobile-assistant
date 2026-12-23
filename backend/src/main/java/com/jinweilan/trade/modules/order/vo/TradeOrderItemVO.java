@@ -19,6 +19,8 @@ public class TradeOrderItemVO {
     private BigDecimal referenceNetValue;
     private LocalDate referenceNetValueDate;
     private OrderItemStatus status;
+    /** 可靠交割记录中的失败原因；仅失败明细可能有值，无交割/历史缺失为 null，不推断。 */
+    private String failureReason;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -46,4 +48,6 @@ public class TradeOrderItemVO {
     public void setReferenceNetValueDate(LocalDate referenceNetValueDate) { this.referenceNetValueDate = referenceNetValueDate; }
     public OrderItemStatus getStatus() { return status; }
     public void setStatus(OrderItemStatus status) { this.status = status; }
+    public String getFailureReason() { return failureReason; }
+    public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
 }

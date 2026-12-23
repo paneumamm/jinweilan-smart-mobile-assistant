@@ -60,8 +60,28 @@
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
 
+## 已使用手动调仓 V3 的本地库
+
+若历史版本 3 是 `V3__manual_portfolio_plan.sql`，请备份后使用 `.\scripts\start-backend.ps1 -LegacyPortfolioV3`，后续启动该库也需带此参数。新库及交易单 V3 库沿用原命令。详见[数据库迁移说明](docs/architecture/DATABASE.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
 ## Phase 3 调仓交易单统一创建（2026-12-22，本地待审查）
 
 交易单模块新增 `TradeOrderAssembler` 统一装配规则与受限 Java `TradeOrderCommandService.createPlanOrders`：组合/账户计划完成选户后由订单服务原子落库计划、实际账户范围、整批 PENDING 订单主表/明细与 CREATE 日志；计划/范围/订单共同提交回滚、同 requestId 重放返回原单、终态也不可换键追加，历史无指纹订单兼容。`Plans.create` 保留原响应/算法并委托统一服务；旧 `Orders.create/createCorrection` 兼容 B 手动作业/D 差错。列表、详情、API 字段与既有权限不变，历史净值日期快照/驳回原因继续有效。A 单分支隔离测试51项、合并 B/C 的临时副本59项/前端构建通过，投顾从页面提交组合计划后双角色刷新验收通过。按指令改动仅在本地 `feature/trade-order` 工作区待审查，未提交/推送/创建PR；真实develop联调、B迁移重编号/C FundQueryService接入仍待协调，详见 [Phase 3 日志](docs/development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 交易单下单、驳回与状态管理（2026-12-22，本地自测待审查）
+
+新增统一 `OrderStatePolicy`、完善决策参数/回执校验与逐笔/汇总原子落账，新增服务端按订单分页的 `GET /api/orders/{id}/logs`，列表/详情复用交易员决策组件并保留投顾只读。交易员可确认模拟下单或填写原因整单驳回；SUCCESS/FAIL/PARTIAL/REJECTED 终态不可重复操作，超时/校验/事务异常保持 PENDING、资产与终态日志全回滚；并发/驳回竞争仅一个胜者。A 集成分支官方 verify 88项通过、npm ci/build通过、两独立Chrome会话T12验收通过；临时模拟D合并122项121通过（唯一失败为D旧文案契约），D真实合入仍待协调。Phase4改动未提交/推送/合并，详见 [Phase 4 日志](docs/development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 交割单与差错处理集成（2026-12-23，本地自测待审查）
+
+在 `feature/trade-order` 本地集成交割/差错模块：真实HTTP决策现由A统一入口委托D SettlementReceipts唯一入账，直接回执也统一先账户后订单锁；失败筛选/同类替代/重发/历史页面可用。隔离后端122项全通过、前端npm ci/build1698模块、真实HTTP失败→重发成功闭环及投顾Chrome交割/差错页面验收通过。未提交/推送/合develop，业务未确认重试上限/异步/冲正等仍保留；详见 [Phase 5日志](docs/development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

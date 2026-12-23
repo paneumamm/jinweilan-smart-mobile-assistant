@@ -5,6 +5,7 @@ export type OrderStatus = 'PENDING' | 'SUCCESS' | 'PARTIAL' | 'FAIL' | 'REJECTED
 export type OrderKind = 'OPEN' | 'REBALANCE' | 'CORRECTION'
 export type TradeDirection = 'SUBSCRIBE' | 'CONVERT'
 export type OrderItemStatus = 'PENDING' | 'SUCCESS' | 'FAIL' | 'REJECTED'
+export type OrderScenario = 'SUCCESS' | 'FAIL' | 'PARTIAL' | 'TIMEOUT'
 
 export interface PageResult<T> {
   items: T[]
@@ -28,6 +29,7 @@ export interface TradeOrderListVO {
   createdBy: string
   remark: string | null
   rejection: string | null
+  itemCount: number
   createdAt: string
   updatedAt: string
 }
@@ -46,10 +48,20 @@ export interface TradeOrderItemVO {
   referenceNetValue: number
   referenceNetValueDate: string | null
   status: OrderItemStatus
+  failureReason: string | null
 }
 
 export interface TradeOrderDetailVO extends TradeOrderListVO {
   items: TradeOrderItemVO[]
+}
+
+export interface TradeOrderLogVO {
+  id: number
+  orderId: number
+  orderNo: string
+  actor: string | null
+  action: string | null
+  occurredAt: string | null
 }
 
 export interface TradeOrderQuery {
@@ -96,4 +108,12 @@ export async function fetchOrders(query: TradeOrderQuery) {
 
 export async function fetchOrderDetail(id: number) {
   return api<TradeOrderDetailVO>('orders/' + id)
+}
+
+export async function fetchOrderLogs(id: number, page: number, size: number) {
+  return api<PageResult<TradeOrderLogVO>>('orders/' + id + '/logs?page=' + page + '&size=' + size)
+}
+
+export async function decideTradeOrder(id: number, body: { scenario: OrderScenario } | { rejection: string }) {
+  return api<string>('orders/' + id + '/decision', body)
 }

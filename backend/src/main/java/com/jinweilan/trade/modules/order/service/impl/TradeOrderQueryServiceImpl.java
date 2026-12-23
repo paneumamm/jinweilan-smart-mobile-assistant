@@ -6,6 +6,7 @@ import com.jinweilan.trade.modules.order.mapper.TradeOrderQueryMapper;
 import com.jinweilan.trade.modules.order.service.TradeOrderQueryService;
 import com.jinweilan.trade.modules.order.vo.TradeOrderDetailVO;
 import com.jinweilan.trade.modules.order.vo.TradeOrderListVO;
+import com.jinweilan.trade.modules.order.vo.TradeOrderLogVO;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -98,6 +99,30 @@ public class TradeOrderQueryServiceImpl implements TradeOrderQueryService {
         }
         List<TradeOrderListVO> items = queryMapper.selectPage(q, offset, size);
         return new PageResult<>(items, page, size, total);
+    }
+
+    @Override
+    public PageResult<TradeOrderLogVO> queryOrderLogs(Long orderId, Integer pageInput, Integer sizeInput) {
+        if (orderId == null || orderId <= 0) {
+            throw bad("交易单 ID 必须为正整数");
+        }
+        int page = pageInput == null ? DEFAULT_PAGE : pageInput;
+        int size = sizeInput == null ? DEFAULT_SIZE : sizeInput;
+        if (page < 1) {
+            throw bad("页码必须大于等于 1");
+        }
+        if (size < 1 || size > MAX_SIZE) {
+            throw bad("每页条数必须在 1 到 " + MAX_SIZE + " 之间");
+        }
+        if (queryMapper.selectOrderNoById(orderId) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "交易单不存在: " + orderId);
+        }
+        long total = queryMapper.countLogs(orderId);
+        long offset = (long) (page - 1) * size;
+        if (total == 0 || offset >= total) {
+            return new PageResult<>(List.of(), page, size, total);
+        }
+        return new PageResult<>(queryMapper.selectLogs(orderId, offset, size), page, size, total);
     }
 
     private static ResponseStatusException bad(String message) {

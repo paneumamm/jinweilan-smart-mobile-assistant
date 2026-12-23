@@ -7,6 +7,7 @@ DELETE FROM operation_log;
 DELETE FROM trade_item;
 DELETE FROM trade_order;
 DELETE FROM rebalance_plan_account;
+DELETE FROM manual_portfolio_plan;
 DELETE FROM rebalance_plan;
 DELETE FROM holding;
 DELETE FROM wealth_account;

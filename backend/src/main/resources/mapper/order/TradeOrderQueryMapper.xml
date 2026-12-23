@@ -17,8 +17,18 @@
         <result property="createdBy" column="created_by"/>
         <result property="remark" column="remark"/>
         <result property="rejection" column="rejection"/>
+        <result property="itemCount" column="item_count"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="orderLogMap" type="com.jinweilan.trade.modules.order.vo.TradeOrderLogVO">
+        <id property="id" column="log_id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="actor" column="actor"/>
+        <result property="action" column="action"/>
+        <result property="occurredAt" column="occurred_at"/>
     </resultMap>
 
     <resultMap id="orderDetailMap" type="com.jinweilan.trade.modules.order.vo.TradeOrderDetailVO" extends="orderListMap"/>
@@ -37,12 +47,15 @@
         <result property="referenceNetValue" column="reference_net_value"/>
         <result property="referenceNetValueDate" column="reference_net_value_date"/>
         <result property="status" column="item_status"/>
+        <result property="failureReason" column="failure_reason"/>
     </resultMap>
 
     <sql id="orderColumns">
         o.id, o.order_no, o.source_type, o.source_id, o.account_id, a.name AS account_name,
         o.portfolio_id, p.name AS portfolio_name, o.kind, o.status, o.total_amount,
-        o.created_by, o.remark, o.rejection, o.created_at, o.updated_at
+        o.created_by, o.remark, o.rejection,
+        (SELECT COUNT(*) FROM trade_item ic WHERE ic.order_id = o.id) AS item_count,
+        o.created_at, o.updated_at
     </sql>
 
     <sql id="orderFilters">
@@ -113,12 +126,30 @@
         SELECT i.id, i.order_id, i.source_code AS source_fund_code, sf.name AS source_fund_name,
                i.target_code AS fund_code, f.name AS fund_name, f.category AS fund_category,
                i.trade_direction, i.amount AS trade_amount, i.trade_quantity,
-               i.reference_net_value, i.reference_net_value_date, i.item_status
+               i.reference_net_value, i.reference_net_value_date, i.item_status, s.reason AS failure_reason
         FROM trade_item i
         JOIN fund f ON f.code = i.target_code
         LEFT JOIN fund sf ON sf.code = i.source_code
+        LEFT JOIN settlement s ON s.item_id = i.id
         WHERE i.order_id = #{orderId}
         ORDER BY i.id
+    </select>
+
+    <select id="selectOrderNoById" resultType="string">
+        SELECT order_no FROM trade_order WHERE id = #{id}
+    </select>
+
+    <select id="selectLogs" resultMap="orderLogMap">
+        SELECT l.id AS log_id, l.order_id, o.order_no, l.actor, l.action, l.created_at AS occurred_at
+        FROM operation_log l
+        JOIN trade_order o ON o.id = l.order_id
+        WHERE l.order_id = #{orderId}
+        ORDER BY l.created_at ASC, l.id ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countLogs" resultType="long">
+        SELECT COUNT(*) FROM operation_log WHERE order_id = #{orderId}
     </select>
 
 </mapper>

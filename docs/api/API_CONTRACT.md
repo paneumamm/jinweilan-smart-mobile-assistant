@@ -1,6 +1,6 @@
 # 交易管理接口
 
-资源基址 /api，复数名词及短横线，GET 查、POST 建、PATCH 部分更新。JSON UTF-8，时间用 ISO 8601 含时区。HTTP 状态与业务 code 并用。响应 code 为整数，message 为字符串，data 为对象或 null。拟采用 page=1、size=20（上限 100），分页 data 含 items、page、size、total，按时间和 ID 稳定排序。分页尚未实现。
+资源基址 /api，复数名词及短横线，GET 查、POST 建、PATCH 部分更新。JSON UTF-8，时间用 ISO 8601 含时区。HTTP 状态与业务 code 并用。响应 code 为整数，message 为字符串，data 为对象或 null。拟采用 page=1、size=20（上限 100），分页 data 含 items、page、size、total，按时间和 ID 稳定排序。分页已用于交易单、交割单与差错处理查询接口，其余工作台快照接口仍不分页。
 
 ## 已发布的开发接口
 
@@ -33,6 +33,33 @@ data.status 必填 UP 或 DOWN，database 必填 UP、DOWN 或 SKIPPED。不可�
 TradingGateway.submitOrder 接受 orderId 和场景，返回教学回执。queryExecutionResult 按明细 ID 顺序给出 executionId、itemId、success、amount、reason。执行编号 SIM-明细号。仅进程内同步调用，超时场景在受理前抛冲突，不产生交割。
 
 > 修改者签名：Pan　|　修改时间：2026-12-18 09:46:17 +08:00
+
+## 手动调仓（投顾）
+
+- POST /api/portfolio-plans/preview 接收必填 portfolio（正整数）、original 和 weights（基金代码到十进制比例的映射，分别为原配置和目标配置）。比例大于 0 且不超过 1，最多 10 位小数，合计为 1，删除的基金省略。返回 rows（account、cash、before、after、trades）、excluded（排除账号数组）和 previewHash。金额为元，trades 沿用原转换明细。
+- POST /api/portfolio-plans 接收必填 draft（完整预览请求）、previewHash 和 requestId（UUID），返回交易单编号数组。原请求重放返回原单号。持仓或配置过期、存在待处理订单、无可制单账户等业务冲突返回 409。旧 POST /api/plans 仍可按当前标准制单。
+
+> 修改者签名：Codex（成员 B 辅助开发）　|　修改时间：2026-12-22 12:21:05 +08:00
+## Phase 2 模块查询接口（成员 D，待 A 联调确认）
+
+以下为交割单与差错处理模块新增的只读接口，均需携带 `Authorization: Bearer <JWT>`，投顾与交易员均可访问；接口前缀 `/api`。分页沿用 `page=1`、`size=20`（上限 100），`data` 为 `{items,page,size,total}`，列表按时间倒序、ID 倒序。不新增或修改数据库表，复用 V2 结构。
+
+|方法与路径|输入|响应 data|
+|---|---|---|
+|GET /settlements|查询参数均可选：account 正整数账户；outcome 为 SUCCESS 或 FAIL；kind 为 OPEN、REBALANCE 或 CORRECTION；fund 为来源或目标基金代码（≤16）；category 为基金类别（≤32）；page 默认 1；size 默认 20、上限 100|SettlementView 分页对象|
+|GET /settlements/{id}|路径参数 id 为正整数交割单编号|SettlementView；不存在返回 404/40400|
+|GET /corrections|查询参数均可选：account 正整数账户；status 为重发交易单状态 PENDING、SUCCESS、PARTIAL、FAIL 或 REJECTED；page、size|CorrectionView 分页对象（重发历史）|
+|GET /corrections/failed|查询参数均可选：account；category 为基金类别（≤32）；state 为 ALL、UNRETRIED 或 RETRIED，默认 ALL；page、size|SettlementView 分页对象，固定 outcome=FAIL，并带重发信息|
+|GET /corrections/{settlementId}|路径参数 settlementId 为原失败交割单编号|CorrectionView；不存在返回 404/40400|
+|GET /corrections/{settlementId}/alternatives|路径参数 settlementId 为原失败交割单编号|替代基金数组，元素为 `{code,name,category}`；仅同类别且不同于原目标与来源；交割单不存在 404，非失败交割 409|
+
+SettlementView 字段：settlementId、executionId、itemId、orderId、orderKind、accountId、accountName、sourceCode、sourceName、targetCode、targetName、category、amount、outcome、executed、reason、settledAt、newOrderId、retryStatus、retryAdvisor、retriedAt。未重发时 newOrderId、retryStatus、retryAdvisor、retriedAt 为 null。
+
+CorrectionView 字段：settlementId、originalOrderId、accountId、accountName、sourceCode、sourceName、originalTargetCode、originalTargetName、category、amount、executed、reason、settledAt、newOrderId、targetCode、targetName、advisor、retryCreatedAt、status。status 为关联重发交易单当前状态。
+
+分页上限、非正账户/编号、非法枚举值等由控制器校验返回 400/40000；未认证仍为 401/40100。既有 `POST /api/corrections` 请求与响应保持不变。
+
+> 修改者签名：lcy13　|　修改时间：2026-12-21 09:05:00 +08:00
 
 ## Phase 2 公共服务与交易单查询接口（已实现）
 
@@ -197,6 +224,8 @@ Content-Type: application/json
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
 
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
+
 ## Phase 3 计划制单增量契约（2026-12-22，已实现自测、待审查）
 
 本节为最新增量，前文保留；核心实现 `TradeOrderAssembler`、`TradeOrderCommandService.createPlanOrders`。**无新增/变更 HTTP 路径或响应格式**，`POST /api/plans` 仍返回 `ApiResponse<List<Long>>` 订单 ID 数组，只把实际持久化委托给统一原子服务。新受限入口仅供计划模块 Java 调用，普通 HTTP `/api/orders` 不提供登记/扩展范围，仍拒绝 CORRECTION。
@@ -268,3 +297,53 @@ public record PlanOrderBatchResult(String planId, PlanScope scope, int subjectId
 - 权限：`SecurityConfig` 为 `GET /api/account-rebalances/*/preview` 增加 `SCOPE_advisor`、`SCOPE_trader`；确认制单仍通过 `POST /api/plans`，`scope=ACCOUNT`、`subject=accountId`、`requestId` 为 UUID，仅投顾可调用。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 决策/历史接口增量（2026-12-22，已实现自测待审查）
+
+### `POST /api/orders/{id}/decision`（路径/统一响应/成功状态字符串保持）
+
+|字段|契约|
+|---|---|
+|认证|仅已认证交易员 `SCOPE_trader`；匿名401/40100、投顾403/40300；操作人取 Principal|
+|请求|`{"scenario":"SUCCESS"}`（仅 SUCCESS/FAIL/PARTIAL/TIMEOUT）；或 `{"rejection":"原因"}`。两字段同时提供、均未提供、未知场景、坏JSON、非法原因为400/40000；rejection 先 trim，空→400“驳回原因不能为空”，trim后>200→400，合法保存trim原文1–200字。原备注不被覆盖|
+|业务错误|不存在订单409/40900“交易单不存在或已处理”；终态重复或交叉409/40900“交易单已处理: STATUS”；TIMEOUT由模拟网关409“模拟超时，未执行。交易单保持待处理状态”；单明细 PARTIAL 409“部分成功需要多笔明细”（网关前）；当前基金停用/不可申赎409；校验失败无业务写入|
+|成功 data|`"SUCCESS"`/`"FAIL"`/`"PARTIAL"`/`"REJECTED"`；HTTP200|
+
+- 执行前校验订单状态、至少一明细、单明细禁PARTIAL、当前基金状态；暂停基金禁止执行但允许整单驳回。成功/失败/部分成功严格按数据库全部原始明细逐笔结果汇总，主单与明细/交割/入账/终态日志同事务；TIMEOUT/校验失败/技术异常整个回滚保持PENDING。重复/终态请求在网关前拒绝，无自动重试。
+- 模拟网关返回契约不变；DUMMY/非法测试替身仅验证事务。有效模拟FAIL仍产生 executed=0、reason非空的失败交割但不改资产，替换继续走D `/api/corrections`。
+
+### `GET /api/orders/{id}/logs`
+
+- 权限：匿名401/40100；投顾、交易员均只读200。路径id为正整数，不存在404/40400“交易单不存在: id”；`page`默认1≥1；`size`默认20、范围1..100；非法数字/越界400/40000；空历史或越界页返回200空`items`且保留真实`total`、请求page/size。
+- `data` 为统一 `PageResult`：`{items:[{id,orderId,orderNo,actor,action,occurredAt}],page,size,total}`。`id`为operation_log日志ID；`occurredAt`为UTC Instant ISO字符串，缺失null；`actor/action`来自审计，空/缺失不补造，页面显示未知。固定 `created_at ASC, id ASC` 稳定升序；只返回该订单日志，不依赖workspace。
+- 每张新单恰一次`CREATE`；每次有效终态恰一条对应SUCCESS/FAIL/PARTIAL/REJECTED日志；重复被拒绝、TIMEOUT、校验失败、回滚无终态日志。无新迁移。
+
+### 列表/详情增量字段
+
+- `TradeOrderListVO`/详情新增 `itemCount`（整数，明细笔数），用于确认框展示与单明细PARTIAL禁用；列表/详情既有分页筛选/排序不变。
+- `TradeOrderItemVO`新增 `failureReason`（string|null）：仅从`settlement.reason`读取失败明细可靠原因，无交割/成功腿为null；前端失败明细显示原因，缺失显示未知提示，不推断。`tradeQuantity`继续为参考估算，不是实际成交份额。
+
+### HTTP 最小示例（隔离 `jinweilan_phase4_accept`，本机教学账号）
+
+```json
+POST /api/orders/2/decision   {"scenario":"SUCCESS"}  → 200 {"code":0,"data":"SUCCESS",...}
+POST /api/orders/3/decision   {"rejection":"  风险等级不匹配，请重新评估  "} → 200 data "REJECTED"（保存trim）
+POST /api/orders/1/decision   {"scenario":"SUCCESS"}  → 409 {"code":40900,"message":"交易单已处理: REJECTED",...}
+GET  /api/orders/3/logs?page=1&size=20 → 200 data {items:[CREATE…,REJECTED…],total:2,...}
+```
+
+B/C 制单调用 `createPlanOrders`、PR #4账户→订单锁序均保持；D共享契约和临时模拟结果见 [Phase 4 日志](../development/logs/trade-order/2026-12-22-phase-4-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 交割/差错接口集成确认（2026-12-23，待审查）
+
+- HTTP `POST /api/orders/{id}/decision` 路径/请求/成功状态/错误契约沿用 Phase4，不回退PR4锁序；网关后的回执由 D `SettlementReceipts.ingest` 唯一入账。D 直接回执契约细化：同执行号同内容重复可幂等合并（终态相同回执幂等返回），同执行号内容冲突/已有交割明细重复/不完整返回409并回滚；HTTP 终态重复仍由 A 网关前拒绝，不重复入账。
+- D 已合并的只读/重发接口：`GET /api/settlements`（account/outcome/kind/fund/category/page/size）、`GET /api/settlements/{id}`、`GET /api/corrections/failed`（account/category/state=ALL|UNRETRIED|RETRIED/page/size）、`GET /api/corrections/{settlementId}/alternatives`、`POST /api/corrections {settlement,target}` advisor、`GET /api/corrections`（account/status/page/size）、`GET /api/corrections/{settlementId}` 详情。settlements/corrections GET 两角色只读，匿名401；POST corrections匿名401/trader403/advisor成功；重复重发409/40900。字段以合并的D模型为准，无新迁移。
+- 真实HTTP例：103建仓FAIL→settlements FAIL total3；F05 settlementId3 alternatives仅F06/混合；POST resend→data2，新单#2 CORRECTION PENDING2000；重复→409；UNRETRIED2/RETRIED1；新单SUCCESS→新settlement id4 SIM-4 F06 SUCCESS executed2000，原FAIL仍3，history sid3 F05→F06 newOrder2 statusSUCCESS，现金10000→8000/新增F06持仓2000。完整见 [A Phase5日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 19:39:48 +08:00

@@ -21,6 +21,7 @@ public class TradeOrderListVO {
     private String createdBy;
     private String remark;
     private String rejection;
+    private Integer itemCount;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -52,6 +53,8 @@ public class TradeOrderListVO {
     public void setRemark(String remark) { this.remark = remark; }
     public String getRejection() { return rejection; }
     public void setRejection(String rejection) { this.rejection = rejection; }
+    public Integer getItemCount() { return itemCount; }
+    public void setItemCount(Integer itemCount) { this.itemCount = itemCount; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
