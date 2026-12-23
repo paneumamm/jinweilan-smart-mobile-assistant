@@ -67,6 +67,4 @@ export const previewAccount = (account: number) =>
   api<AccountRebalancePreview>('account-rebalances/' + account + '/preview')
 
 export const accountOrders = (account: number) =>
-  api<PageResult<AccountOrder>>(
-    'orders?sourceType=ACCOUNT_REBALANCE&accountId=' + account + '&page=1&size=100',
-  )
+  api<PageResult<AccountOrder>>('orders?accountId=' + account + '&page=1&size=100')

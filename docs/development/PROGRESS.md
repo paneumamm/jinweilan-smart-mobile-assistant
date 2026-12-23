@@ -162,3 +162,16 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [Phase 6 日志](logs/account-rebalance/2026-12-23-phase6.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+## 2026-12-23 账户调仓 Phase 7
+
+|项目|状态|结果/证据|
+|---|---|---|
+|页面完善与缺陷修复|DONE（自测）|`AccountRebalance.vue` 增加提示分组、加载/空态与窄屏样式；修复账户建仓单 `sourceType=OPEN` 被历史过滤导致历史为空、待处理提示为 0 的缺陷；只改前端两文件，未改迁移/接口/权限|
+|验证结果|通过|隔离 MySQL 8.4.10 后端全量 `verify` 91 项通过（0 失败/错误/跳过），测试后隔离库业务表计数为 0；`npm run build` 通过；Edge headless/CDP 自动化 10 项全通过（1440×1000 与 390×844），截图已存 `docs/testing/evidence/`|
+|未验证/下一步|—|A/D Phase 4/5 尚未合入 `develop`，合并态联调待其合入后复测；未做容量压测与正式人工验收；不自动推进下一阶段|
+|文档与报告|DONE（自测）|模块文档、TASKS、PROGRESS、TEST_REPORT、ISSUES、Phase 7 日志与个人报告已追加 `hc` 签名；PR #7 待负责人审查|
+
+详见 [Phase 7 日志](logs/account-rebalance/2026-12-23-phase7.md)、[测试报告](../testing/TEST_REPORT.md) 与 [个人报告](account-rebalance-personal-report.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00

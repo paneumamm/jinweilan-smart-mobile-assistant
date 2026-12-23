@@ -171,3 +171,15 @@ A 负责管理端集成。依赖 P1-02 至 P1-08，优先级 P1。双角色登�
 本表为阶段自测记录，待负责人复审与 PR #7 审查；A/D Phase 4/5 尚未合入 `develop`，跨成员合并态联调待其合并后复测。详见 [Phase 6 日志](logs/account-rebalance/2026-12-23-phase6.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+## Phase 7 · 账户调仓页面、文档与报告（成员 C，2026-12-23）
+
+|编号|模块|任务|优先级|当前负责人|依赖|状态|验收标准/证据|
+|---|---|---|---|---|---|---|---|
+|P7-C-01|账户调仓|完善单户调仓页面的加载/空态/待处理提示分组与窄屏样式|P7|成员 C|P6-C-02|DONE（自测）|`AccountRebalance.vue` 增加 `aria-busy`、`aria-live` 提示分组、加载/无账户空态与 1440/390 响应式样式；`npm run build` 通过；Edge CDP 在 1440×1000 与 390×844 下验证通过（页面无横向溢出、两列指标、工具区纵向、按钮满宽）|
+|P7-C-02|账户调仓|修复待处理建仓单（sourceType=OPEN）未显示在账户调仓历史、待处理提示为 0 的缺陷|P7|成员 C|P7-C-01|DONE（自测）|`account-rebalance.ts` 改为按 `accountId` 查询 `GET /api/orders`；页面 `historyOrders` 筛选 `ACCOUNT_REBALANCE`/`OPEN`；Edge 自动化验证待处理 1 笔、历史入口 `/trade-order/196`、投顾确认按钮禁用且交易员无确认入口；未改后端契约|
+|P7-C-03|文档/报告|模块设计文档、测试证据、个人报告与阶段验收材料|P7|成员 C|P7-C-01/02|DONE（自测，待审查）|更新模块文档/TASKS/PROGRESS/TEST_REPORT/ISSUES，新增 Phase 7 日志和个人报告，截图存 `docs/testing/evidence/`；隔离库后端 91 项通过、前端构建通过、浏览器 10 项检查全通过|
+
+本表为阶段自测记录，待负责人复审与 PR #7 审查；A/D Phase 4/5 尚未合入 `develop`，浏览器自动化不等同正式人工验收。详见 [Phase 7 日志](logs/account-rebalance/2026-12-23-phase7.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00

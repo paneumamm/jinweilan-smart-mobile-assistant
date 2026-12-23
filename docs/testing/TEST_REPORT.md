@@ -271,3 +271,21 @@ PR #3 合入后的账户调仓代码已合并到 A 功能分支。仅三份公�
 详细改动与证据见 [Phase 6 日志](../development/logs/account-rebalance/2026-12-23-phase6.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+## 2026-12-23 账户调仓 Phase 7 页面与文档自测
+
+范围：账户调仓页面完善、账户建仓历史/待处理提示缺陷修复、浏览器自动化与窄屏回归、阶段文档与个人报告。执行：成员 C 自测。
+
+|范围|实际结论|实际执行及证据|
+|---|---|---|
+|隔离库后端全量|通过|独立 MySQL 8.4.10（工作区 `.local/mysql-c`，经临时英文 junction 启动），隔离库 `jinweilan_test`、账号 `jinweilan_test`；Maven `verify` BUILD SUCCESS，**Tests run: 91, Failures: 0, Errors: 0, Skipped: 0**；本轮未改后端源码|
+|测试后清理|通过|验证后隔离库 `fund`、`wealth_account`、`holding`、`trade_order`、`trade_item`、`rebalance_plan`、`settlement`、`sys_user` 等业务表计数均为 0；已停止 MySQL/后端/静态服务并删除临时 junction 与 Edge 配置目录|
+|前端构建|通过|`npm run build` 退出 0（`vue-tsc --noEmit` 无错，Vite 7.3.2 构建约 7.26s）；本次修改 `frontend/src/views/account/AccountRebalance.vue` 与 `frontend/src/api/account-rebalance.ts`|
+|浏览器自动化|通过|本机 Edge headless + CDP 对构建产物（`127.0.0.1:4173`，`/api` 代理至隔离库后端 8081）执行 `.local/p7-browser-check.mjs`，10/10 通过：投顾登录、103 预览可制单、确认建单后待处理 1 笔、390×844 无页面横向溢出/两列指标/工具区纵向/按钮满宽、交易员登录、交易员无确认入口、无控制台与网络错误；报告 `.local/p7-browser-report.json`（忽略目录）|
+|缺陷修复验证|通过|根因：账户建仓订单公共 `source_type=OPEN`，原按 `sourceType=ACCOUNT_REBALANCE` 查询拉不到历史；改为按 `accountId` 拉取订单，页面历史筛选 `ACCOUNT_REBALANCE`/`OPEN`，待处理计数使用全部 `PENDING`。修复后自动化确认历史出现 `/trade-order/196`、待处理提示 1 笔且投顾确认按钮禁用|
+|截图证据|已留存|`docs/testing/evidence/account-rebalance-phase7-desktop.png`（1440×1000，待处理单与历史入口）、`docs/testing/evidence/account-rebalance-phase7-mobile.png`（390 CSS px，设备缩放 2）；已人工查看截图内容|
+|未验证|未执行|A/D Phase 4/5 合入 `develop` 后的跨成员合并态联调；容量压测；正式人工验收（自动化浏览器检查不等于完整人工页面验收）|
+
+详细改动与证据见 [Phase 7 日志](../development/logs/account-rebalance/2026-12-23-phase7.md) 与 [个人报告](../development/account-rebalance-personal-report.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00

@@ -24,6 +24,10 @@ const updatedAt = ref('')
 const POLL_MS = 5000
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 const pendingCount = computed(() => orders.value.filter(o => o.status === 'PENDING').length)
+// 账户建仓单的来源类型是 OPEN，真正属于本页历史的是账户调仓/建仓单；组合调仓与差错替换不计入。
+const historyOrders = computed(() =>
+  orders.value.filter(o => o.sourceType === 'ACCOUNT_REBALANCE' || o.sourceType === 'OPEN'),
+)
 const advisor = computed(() => session.value?.role === 'advisor')
 const portfolioName = computed(
   () => workspace.value?.portfolios.find(p => p.id === preview.value?.portfolioId)?.name ?? '—',
@@ -178,21 +182,23 @@ onMounted(refresh)
 onBeforeUnmount(stopPolling)
 </script>
 <template>
-  <div class="account-rebalance">
+  <div class="account-rebalance" :aria-busy="busy">
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor ? '投顾' : '交易员' }}视图</span>
       <span class="muted">最近刷新：{{ updatedAt || '—' }}</span>
-      <button :disabled="busy" @click="refresh">刷新</button>
+      <button :disabled="busy" @click="refresh">{{ busy ? '刷新中…' : '刷新' }}</button>
     </div>
-    <ElAlert v-if="error" :title="error" type="error" @close="error = ''" />
-    <ElAlert v-if="note" :title="note" type="success" @close="note = ''" />
-    <ElAlert
-      v-if="preview?.hasPendingOrder"
-      type="info"
-      :closable="false"
-      :title="`存在待处理交易单，页面将每 5 秒自动刷新状态（当前 ${pendingCount} 笔）。`"
-    />
+    <div class="alerts" aria-live="polite">
+      <ElAlert v-if="error" :title="error" type="error" @close="error = ''" />
+      <ElAlert v-if="note" :title="note" type="success" @close="note = ''" />
+      <ElAlert
+        v-if="preview?.hasPendingOrder"
+        type="info"
+        :closable="false"
+        :title="`存在待处理交易单，页面将每 5 秒自动刷新状态（当前 ${pendingCount} 笔）。`"
+      />
+    </div>
     <template v-if="workspace">
       <div class="tools">
         <label>财富账户
@@ -298,7 +304,7 @@ onBeforeUnmount(stopPolling)
         <p v-else class="empty">当前账户无需调仓，暂无交易指令。</p>
 
         <h2>账户调仓历史</h2>
-        <div v-if="orders.length" class="scroll">
+        <div v-if="historyOrders.length" class="scroll">
           <table aria-label="账户调仓历史">
             <thead>
               <tr>
@@ -312,7 +318,7 @@ onBeforeUnmount(stopPolling)
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in orders" :key="order.id">
+              <tr v-for="order in historyOrders" :key="order.id">
                 <td>
                   <router-link :to="'/trade-order/' + order.id">{{ order.orderNo || order.id }}</router-link>
                 </td>
@@ -332,12 +338,36 @@ onBeforeUnmount(stopPolling)
         </div>
         <p v-else class="empty">暂无账户调仓历史。</p>
       </template>
-      <p v-else-if="!busy" class="empty">请选择财富账户查看调仓预览。</p>
+      <p v-else-if="busy" class="empty" role="status">正在加载账户调仓数据…</p>
+      <p v-else class="empty">
+        {{ workspace.accounts.length ? '请选择财富账户查看调仓预览。' : '当前暂无财富账户。' }}
+      </p>
     </template>
   </div>
 </template>
 <style scoped>
+.account-rebalance .bar { flex-wrap: wrap; row-gap: 4px }
+.alerts { display: grid; gap: 8px; margin-bottom: 12px }
+.alerts:empty { display: none }
+.scroll table { min-width: 640px }
 .issues { margin: 6px 0 0; padding-left: 20px; text-align: left }
 .buy { color: #07876c }
 .sell { color: #b13c22 }
+@media (max-width: 1080px) {
+  .account-rebalance .bar { gap: 8px 14px }
+  .account-rebalance .bar button { margin-left: auto }
+}
+@media (max-width: 780px) {
+  .account-rebalance :deep(.bar) { padding: 8px 0; gap: 6px 12px }
+  .account-rebalance .bar h2 { width: 100%; margin: 6px 0 2px }
+  .account-rebalance .tools { flex-direction: column; align-items: stretch; gap: 8px }
+  .account-rebalance .tools label { justify-content: space-between }
+  .account-rebalance .tools select { flex: 1; min-width: 0; max-width: 70% }
+  .account-rebalance .tools .el-button { margin-left: 0; width: 100% }
+  .account-rebalance .metrics { grid-template-columns: 1fr 1fr }
+  .account-rebalance .metrics > *:nth-child(odd) { border-left: 0 }
+  .account-rebalance .metrics > *:nth-child(n+3) { border-top: 1px solid var(--line) }
+  .account-rebalance h2 { margin: 16px 0 10px }
+  .account-rebalance .scroll { margin-top: 10px }
+}
 </style>

@@ -65,3 +65,11 @@ P1-06 已覆盖 102 独立调仓、103 建仓及驳回。个别账户限制待�
 修复预览与确认口径不一致的问题：`AccountRebalancePreviewService` 增加单腿金额、交易单总金额与 200 条明细上限校验（与 `TradeOrderAssembler` 一致），并修正行状态判断，目标权重非零但实际为 0（含零资产或金额舍入为 0）显示 `MISSING`，目标权重为 0 且实际为 0 显示 `BALANCED`。新增 `AccountRebalancePhase6Test` 6 项（无差异/零资产、资金不足与持仓异常事务回滚及重试、精度与尾差、基金限制与金额上限、预览只读与权限）及 `AccountRebalancePreviewServiceUnitTest` 4 项（基金/净值异常、现金/持仓不足、金额与份额精度、明细条数上限）。隔离 MySQL 8.4.10 全量 `verify` 91 项通过（0 失败/错误/跳过），前端 `npm run build` 通过；未改迁移、接口契约和前端源码。A/D Phase 4/5 尚未合入 `develop`，未执行浏览器人工回归与跨成员合并态联调。详见 [Phase 6 日志](../development/logs/account-rebalance/2026-12-23-phase6.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 19:15:33 +08:00
+
+### 2026-12-23 Phase 7 页面完善、测试证据与个人报告
+
+现行实现说明（对上文早期描述的更新）：`/account-rebalance` 路由使用专用 `frontend/src/views/account/AccountRebalance.vue`；持仓元数据由 `FundQueryService` 提供，账户对比预览由 `GET /api/account-rebalances/{account}/preview` 提供，`Trading.vue` 中旧账户分支不再经该路由访问。账户调仓历史通过既有 `GET /api/orders?accountId=...` 拉取后，在页面筛选 `sourceType` 为 `ACCOUNT_REBALANCE` 或 `OPEN`（单户建仓 OPEN 单的公共来源类型为 `OPEN`）；待处理计数仍统计该账户全部 `PENDING` 订单以对齐后端限制。修复此前后端按 `sourceType=ACCOUNT_REBALANCE` 查询导致建仓后历史为空及待处理提示为 0 的缺陷；未改后端接口、数据库迁移或权限规则。
+
+页面增加 `aria-busy`、提示区分组（`aria-live`）、加载/无账户空态与窄屏响应式样式；保持待处理订单每 5 秒自动刷新、预览只读及确认走 `POST /api/plans`（scope=ACCOUNT、requestId 幂等）。验证：隔离 MySQL 8.4.10 后端全量 `verify` 91 项通过；`npm run build` 通过；Edge headless/CDP 自动化在 1440×1000 与 390×844 下 10 项检查全部通过（无页面横向溢出、两列指标、工具区纵向、确认按钮满宽、角色权限、无控制台/网络错误），证据见 [测试报告](../testing/TEST_REPORT.md) 与 [桌面截图](../testing/evidence/account-rebalance-phase7-desktop.png)、[窄屏截图](../testing/evidence/account-rebalance-phase7-mobile.png)。未验证：A/D Phase 4/5 合入 `develop` 后的合并态联调、容量压测与正式人工验收。设计文档、测试证据与个人报告见 [Phase 7 日志](../development/logs/account-rebalance/2026-12-23-phase7.md)、[个人报告](../development/account-rebalance-personal-report.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 19:28:00 +08:00
