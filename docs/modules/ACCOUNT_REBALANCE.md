@@ -47,3 +47,9 @@ P1-06 已覆盖 102 独立调仓、103 建仓及驳回。个别账户限制待�
 新增 `AccountRebalancePreview`、`AccountRebalancePreviewService` 和 `AccountRebalanceController`，提供 `GET /api/account-rebalances/{account}/preview`：只读对比账户实际持仓与目标权重，返回总资产、现金、偏差、状态、基金转换指令预览、待处理交易单和不可执行原因；校验复用 `FundQueryService`、`FundTradeValidator`，覆盖权重合计、基金缺失/净值无效、现金及持仓不足、金额精度、参考份额和基金申赎限制。预览不修改持仓和现金；确认仍走 `POST /api/plans`（scope=ACCOUNT），由 `AccountRebalances → Plans → 公共交易单服务` 生成 PENDING 指令。前端新增 `src/api/account-rebalance.ts` 和 `src/views/account/AccountRebalance.vue`，`/account-rebalance` 改为专用页面，展示对比、指令预览与账户调仓历史；`Trading.vue` 旧分支保留但不经该路由访问。新增 `AccountRebalancePreviewTest` 5 项；隔离 MySQL 8.4.10 全量 `verify` 75 项通过（0 失败/错误/跳过），前端 `npm ci` 与 `npm run build` 通过。未执行浏览器人工回归和跨成员联调，详见 [Phase 3 日志](../development/logs/account-rebalance/2026-12-23-phase3.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
+
+### 2026-12-23 Phase 4 交易单创建联调与状态反馈
+
+账户调仓页面在存在待处理交易单时每 5 秒自动刷新预览与账户调仓历史，并展示最近刷新时间；状态更新后自动解除待处理提示和制单禁用。确认仍通过 `POST /api/plans`（scope=ACCOUNT）并保持 `requestId` 幂等，不改实际持仓和现金。新增 `AccountRebalancePhase4IntegrationTest` 2 项，通过真实 MockMvc HTTP 串联制单、交易单列表状态查询和交易员决策：验证制单不改持仓/现金、待处理单阻止重复制单并在预览给出原因、SUCCESS 后只交割一次且历史状态同步为 SUCCESS、重复决策返回 409；验证驳回和执行失败不改持仓并释放账户可重新制单。隔离 MySQL 8.4.10 全量 77 项通过，前端 `npm run build` 通过，测试后隔离库清理。A 的 Phase 4/5（如订单日志接口和新决策契约）尚未合入 `develop`，本次基于当前分支已合入的 A Phase 3 交易单/决策契约验证；未执行浏览器人工回归，跨成员完整联调待 A 合并后复测。详见 [Phase 4 日志](../development/logs/account-rebalance/2026-12-23-phase4.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00

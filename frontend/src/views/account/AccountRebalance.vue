@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElAlert, ElButton, ElMessageBox } from 'element-plus'
 import { api, session, type Workspace } from '../../api/trade'
@@ -19,7 +19,11 @@ const busy = ref(false)
 const error = ref('')
 const note = ref('')
 const requestId = ref('')
+const updatedAt = ref('')
 
+const POLL_MS = 5000
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+const pendingCount = computed(() => orders.value.filter(o => o.status === 'PENDING').length)
 const advisor = computed(() => session.value?.role === 'advisor')
 const portfolioName = computed(
   () => workspace.value?.portfolios.find(p => p.id === preview.value?.portfolioId)?.name ?? '—',
@@ -67,12 +71,34 @@ async function loadAccountData() {
     preview.value = undefined
     orders.value = []
     requestId.value = ''
+    updatedAt.value = ''
     return
   }
   preview.value = await previewAccount(accountId.value)
   const page = await accountOrders(accountId.value)
   orders.value = page.items
   requestId.value = crypto.randomUUID()
+  updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearTimeout(pollTimer)
+    pollTimer = undefined
+  }
+}
+
+function schedulePolling() {
+  stopPolling()
+  const pending = preview.value?.hasPendingOrder || orders.value.some(o => o.status === 'PENDING')
+  if (!session.value || !accountId.value || !pending) return
+  pollTimer = setTimeout(() => {
+    if (busy.value || !session.value) {
+      schedulePolling()
+      return
+    }
+    void refresh()
+  }, POLL_MS)
 }
 
 async function reload() {
@@ -86,6 +112,7 @@ async function reload() {
 
 async function refresh() {
   if (!session.value || busy.value) return
+  stopPolling()
   busy.value = true
   error.value = ''
   try {
@@ -94,23 +121,27 @@ async function refresh() {
     error.value = (e as Error).message
   } finally {
     busy.value = false
+    schedulePolling()
   }
 }
 
 async function onAccountChange() {
   if (busy.value) return
+  stopPolling()
   busy.value = true
   error.value = ''
   note.value = ''
   preview.value = undefined
   orders.value = []
   requestId.value = ''
+  updatedAt.value = ''
   try {
     await loadAccountData()
   } catch (e) {
     error.value = (e as Error).message
   } finally {
     busy.value = false
+    schedulePolling()
   }
 }
 
@@ -139,20 +170,29 @@ async function confirmPlan() {
     error.value = (e as Error).message
   } finally {
     busy.value = false
+    schedulePolling()
   }
 }
 
 onMounted(refresh)
+onBeforeUnmount(stopPolling)
 </script>
 <template>
   <div class="account-rebalance">
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor ? '投顾' : '交易员' }}视图</span>
+      <span class="muted">最近刷新：{{ updatedAt || '—' }}</span>
       <button :disabled="busy" @click="refresh">刷新</button>
     </div>
     <ElAlert v-if="error" :title="error" type="error" @close="error = ''" />
     <ElAlert v-if="note" :title="note" type="success" @close="note = ''" />
+    <ElAlert
+      v-if="preview?.hasPendingOrder"
+      type="info"
+      :closable="false"
+      :title="`存在待处理交易单，页面将每 5 秒自动刷新状态（当前 ${pendingCount} 笔）。`"
+    />
     <template v-if="workspace">
       <div class="tools">
         <label>财富账户

@@ -126,3 +126,15 @@ Phase 1 既有模块与规则评审状态保持上表；本次开发库迁移后
 详见 [Phase 3 日志](logs/account-rebalance/2026-12-23-phase3.md) 与 [测试报告](../testing/TEST_REPORT.md)。
 
 > 修改者签名：hc　|　修改时间：2026-12-23 18:39:19 +08:00
+
+## 2026-12-23 账户调仓 Phase 4
+
+|项目|状态|结果/证据|
+|---|---|---|
+|交易单状态反馈|DONE（构建通过，页面待人工验收）|`AccountRebalance.vue` 在存在待处理交易单时每 5 秒自动刷新预览与历史，展示最近刷新时间和待处理提示；状态更新后自动恢复可制单状态，确认仍走 `POST /api/plans` 且不改持仓|
+|交易单联调与持仓不变|DONE（自测，待 A Phase 4/5 合并后复测）|新增 `AccountRebalancePhase4IntegrationTest` 2 项，MockMvc 真实 HTTP 验证制单→状态查询→决策链路、制单不改持仓/现金、SUCCESS 只交割一次、驳回/失败释放账户且不改资产；隔离库全量 77 项通过，前端构建通过|
+|未验证/下一步|—|A Phase 4/5 未合入 `develop`，其订单日志/新决策契约待合并后跨成员联调；未执行浏览器人工回归与容量压测|
+
+详见 [Phase 4 日志](logs/account-rebalance/2026-12-23-phase4.md) 与 [测试报告](../testing/TEST_REPORT.md)。
+
+> 修改者签名：hc　|　修改时间：2026-12-23 18:51:48 +08:00
