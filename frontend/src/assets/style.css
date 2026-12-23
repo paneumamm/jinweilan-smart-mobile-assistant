@@ -57,7 +57,10 @@ h2:before{content:"";width:3px;height:16px;background:var(--green)}
 .tools{gap:18px;flex-wrap:wrap;margin:16px 0}
 .tools label{gap:10px}
 select,input[type=date]{height:33px;border:1px solid #d6dfe7;border-radius:3px;color:#384a60;background:white;padding:0 12px}
-.tools .el-button{margin-left:auto}
+.tools .el-button{margin-left:0}
+.action-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.action-group .el-button+.el-button{margin-left:0}
+.filters .action-group{margin-left:0}
 .overview{display:grid;grid-template-columns:46% 54%;border-block:1px solid var(--line);padding-bottom:18px}
 .chart,.legend,.metrics{display:flex;align-items:center}
 .chart{gap:8%;justify-content:center;padding:8px}
@@ -111,4 +114,32 @@ article{margin:6px;padding:0 10px 20px}
 .tools .el-button{margin-left:0}
 .logout{margin:0}
 header em{margin-right:0}
+}
+
+/* Keep content, filters and dialogs usable at smaller viewport widths. */
+.module-page .bar { flex-wrap: wrap; row-gap: 4px }
+.module-page .page-description { color: #64768c; margin: 0 0 14px }
+.module-page .tools label { flex-wrap: wrap }
+.module-page .pager, .trade-orders .pager, .trade-detail .log-pager { overflow-x:auto; justify-content:flex-end }
+.module-page .el-table { width: 100% }
+.tag.status-pending { background:#fff3db;color:#965900 }
+.tag.status-success { background:#e4f8ef;color:#087c62 }
+.tag.status-partial { background:#fff3db;color:#965900 }
+.tag.status-fail,.tag.status-rejected { background:#fff0ed;color:#b53b2d }
+.tag.status-blocked { background:#fff3db;color:#965900 }
+button:focus-visible,a:focus-visible { outline:2px solid var(--blue);outline-offset:2px }
+@media(max-width:780px){
+  .shell.compact{--side:0px}
+  .compact aside nav span{display:inline}
+  .bar{flex-wrap:wrap;gap:8px 12px;padding:4px 0}
+  .bar h2{margin:12px 0}
+  .action-group{margin-left:0;width:100%;justify-content:flex-start}
+  .action-group .el-button{max-width:100%;white-space:normal;height:auto;min-height:32px}
+  .module-page .tools label{max-width:100%}
+  .module-page .pager,.trade-orders .pager,.trade-detail .log-pager{justify-content:flex-start}
+  .pager .el-pagination,.log-pager .el-pagination{min-width:max-content;justify-content:flex-start}
+  .el-dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px auto!important;overflow:auto}
+  .el-dialog .el-descriptions__table{white-space:normal;overflow-wrap:anywhere;table-layout:fixed}
+  .el-dialog .el-descriptions__cell{padding:7px!important}
+  .el-message-box{width:calc(100vw - 24px);max-width:420px}
 }

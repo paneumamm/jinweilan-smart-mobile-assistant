@@ -37,6 +37,15 @@ const busy = computed(() => submitting.value || props.refreshing)
 const error = ref('')
 const requestId = ref('')
 const available = computed(() => props.funds.filter(f => !(f.code in inputs.value)))
+const restricted = (f: Workspace['funds'][number]) =>
+  (f.status !== undefined && f.status !== 'ACTIVE') ||
+  (f.subscription_status !== undefined && f.subscription_status !== 'OPEN')
+const restriction = (f: Workspace['funds'][number]) =>
+  f.status === 'INACTIVE' ? ' · 已停用' : restricted(f) ? ' · 申购受限' : ''
+function addFund(code: string) {
+  const fund = available.value.find(f => f.code === code)
+  if (fund && !restricted(fund)) inputs.value[code] = ''
+}
 const codes = computed(() => [...new Set([...Object.keys(original), ...Object.keys(inputs.value)])])
 const fund = (code: string | null) => props.funds.find(f => f.code === code)?.name ?? code ?? '现金'
 const money = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -121,8 +130,8 @@ async function confirmPlan() {
     </div>
     <div class="editor-head">
       <ElSelect :key="available.length" :model-value="''" filterable placeholder="从基金池添加基金" aria-label="从基金池添加基金"
-        :disabled="busy || !available.length" @change="(code: string) => inputs[code] = ''">
-        <ElOption v-for="f in available" :key="f.code" :value="f.code" :label="f.code + ' · ' + f.name + ' · ' + f.category"/>
+        :disabled="busy || !available.length" @change="addFund">
+        <ElOption v-for="f in available" :key="f.code" :value="f.code" :disabled="restricted(f)" :label="f.code + ' · ' + f.name + ' · ' + f.category + restriction(f)"/>
       </ElSelect>
       <small>按调仓前的成份基金匹配账户</small>
     </div>
@@ -152,7 +161,7 @@ async function confirmPlan() {
       <span v-else-if="!valid" class="warn">目标权重合计须为 100%。</span>
       <ElButton :disabled="!valid || busy" type="primary" @click="calculate">预览调仓</ElButton>
     </div>
-    <ElAlert v-if="error" type="error" :title="error" :closable="false"/>
+    <ElAlert v-if="error && !preview" type="error" :title="error" :closable="false"/>
     <ElAlert v-if="pending.length" type="warning" :closable="false"
       :title="'账户 ' + pending.join('、') + ' 有待处理交易单，请处理后点击“刷新账户”并重新预览。'"/>
     <template v-if="preview">
@@ -177,8 +186,13 @@ async function confirmPlan() {
         </tr></tbody>
       </table></div>
       <p v-else>没有匹配且需要调仓的账户。</p>
+      <ElAlert v-if="error" type="error" :title="error" :closable="false"/>
       <div class="summary">
-        <small>制单时更新标准配置，实际持仓以交割结果为准。</small>
+        <div class="submission-info">
+          <small v-if="pending.length" class="warn">账户 {{ pending.join('、') }} 存在待处理交易单。<RouterLink :to="{ path: '/trade-order', query: { status: 'PENDING' } }">查看交易单</RouterLink></small>
+          <small v-else-if="!candidates.length">暂无可生成交易单的账户。</small>
+          <small v-else>制单时更新标准配置，实际持仓以交割结果为准。</small>
+        </div>
         <ElButton type="primary" :disabled="!candidates.length || !!pending.length || busy" @click="confirmPlan">
           批量生成交易单（{{ candidates.length }} 户）
         </ElButton>
@@ -195,6 +209,12 @@ input { width: 125px; padding: 4px 9px; color: inherit; border: 1px solid #c5d3e
 input:focus { outline: 2px solid var(--blue) }
 .summary { margin: 16px 0; padding: 13px 16px; background: #f4f8fc }
 .summary .el-button { margin-left: auto }
+.submission-info { flex: 1; min-width: 200px }
+@media(max-width:780px){
+  .editor-head .el-select { width: 100% }
+  .submission-info { min-width: 0; flex-basis: 100% }
+  .summary .el-button { margin-left: 0; width: 100% }
+}
 .warn { color: #b13c22 }
 .after { background: #eefaf6; color: #067862 }
 .tag { margin-left: 10px }

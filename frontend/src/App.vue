@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElConfigProvider } from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { Fold, Grid, SwitchButton, UserFilled } from '@element-plus/icons-vue'
 import { session } from './api/trade'
 import { entries } from './router'
@@ -26,6 +28,7 @@ function close(path:string) {
 }
 </script>
 <template>
+  <ElConfigProvider :locale="zhCn">
   <RouterView v-if="route.path.startsWith('/login')" />
   <div v-else-if="session" class="shell" :class="{compact}">
     <aside>
@@ -56,4 +59,5 @@ function close(path:string) {
       <article><RouterView/></article>
     </main>
   </div>
+  </ElConfigProvider>
 </template>

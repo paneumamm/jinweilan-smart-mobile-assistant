@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { api, session, type Workspace } from '../../api/trade'
@@ -9,6 +10,8 @@ import {
   type OrderSourceType, type OrderStatus, type TradeOrderListVO,
 } from '../../api/tradeOrder'
 
+const route = useRoute()
+const router = useRouter()
 const orders = ref<TradeOrderListVO[]>([])
 const accounts = ref<{ id: number; name: string }[]>([])
 const total = ref(0)
@@ -97,7 +100,11 @@ function reset() {
   filters.to = ''
   decisionNotice.value = null
   error.value = ''
-  void search()
+  if (route.query.status || route.query.accountId) {
+    void router.replace({ path: route.path, query: {} })
+  } else {
+    void search()
+  }
 }
 
 function onPageChange(next: number) {
@@ -113,9 +120,19 @@ function onSizeChange(next: number) {
   void load()
 }
 
+function applyLinkedFilters() {
+  if (route.path !== '/trade-order') return
+  const status = route.query.status
+  filters.status = typeof status === 'string' && statusOptions.includes(status as OrderStatus) ? status : ''
+  const accountId = Number(route.query.accountId)
+  filters.accountId = Number.isSafeInteger(accountId) && accountId > 0 ? accountId : ''
+  void search()
+}
+
+watch(() => [route.query.status, route.query.accountId], applyLinkedFilters)
 onMounted(() => {
   void loadAccounts()
-  void load()
+  applyLinkedFilters()
 })
 </script>
 
@@ -158,8 +175,10 @@ onMounted(() => {
       <label>至
         <input v-model="filters.to" class="control" type="datetime-local" aria-label="创建时间结束">
       </label>
-      <ElButton native-type="submit" type="primary" :loading="loading">查询</ElButton>
-      <ElButton @click="reset">重置</ElButton>
+      <div class="action-group">
+        <ElButton native-type="submit" type="primary" :loading="loading">查询</ElButton>
+        <ElButton @click="reset">重置</ElButton>
+      </div>
     </form>
 
     <p v-if="loading" class="empty">正在加载交易单…</p>
@@ -182,7 +201,7 @@ onMounted(() => {
               <td>{{ o.accountId }} · {{ o.accountName }}</td>
               <td>{{ o.portfolioName }}</td>
               <td>{{ money(o.totalAmount) }}</td>
-              <td><span class="tag" :class="{ neutral: o.status !== 'PENDING' }">{{ statusLabels[o.status] || o.status }}</span></td>
+              <td><span class="tag" :class="'status-' + o.status.toLowerCase()">{{ statusLabels[o.status] || o.status }}</span></td>
               <td class="note-cell">
                 <div v-if="o.remark" class="remark-line">{{ o.remark }}</div>
                 <div v-if="o.rejection" class="reason">驳回原因：{{ o.rejection }}</div>
@@ -207,7 +226,7 @@ onMounted(() => {
         </ElConfigProvider>
       </div>
     </template>
-    <p v-else class="empty">暂无符合条件的交易单</p>
+    <p v-else class="empty">暂无符合条件的交易单 <button type="button" @click="reset">清空筛选</button></p>
   </div>
 </template>
 
