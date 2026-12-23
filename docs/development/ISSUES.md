@@ -47,4 +47,64 @@ I01–I05 已有 [Phase 1 试行规则](../architecture/PHASE1_DESIGN.md)，须�
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
 
+## I16 更新 · 2026-12-22
+
+组合调仓分支已分离旧 V3 与默认 V7，兼容入口见[数据库设计](../architecture/DATABASE.md)。已在隔离库以原版脚本验证升级、快照保留及再次迁移。成员本机数据库未操作。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:57:59 +08:00
+
+## 账户调仓 P3 接入完成记录（2026-12-22 追加）
+
+|编号|问题|影响|状态|处理结果/建议|
+|---|---|---|---|---|
+|I17|C 账户侧旧 `Fund`/`Funds` 与基金数量断言|C/A 账户侧接入|C 侧已完成，待合入确认|已同步 `develop` `2c7062c`（合并提交 `c8b83a3`）；`Positions.list` 改用公共 `FundQueryService.listByCodes`，删除旧 `Fund`/`Funds`，`AccountRebalanceTest` 改按 F01/F02/F05 校验且不依赖基金数量（9 只目录下通过）；隔离库后端 verify 51 项全过；待负责人/PR 合入后由 A 确认并纳入联调|
+
+> 修改者签名：hc　|　修改时间：2026-12-22 20:05:01 +08:00
+
+## Phase 3 联调/交付事项（2026-12-22 追加）
+
+|编号|问题|影响|状态|处理建议|
+|---|---|---|---|---|
+|I19|PR #2（修复分支 `feature/trade-order`@be3d99e）仍 open 未合并，develop 仍352cd1f；按指令本轮未提交/推送/创建PR，Phase3 改动只在本机工作区|A/B/C 真实集成|待负责人审查/授权|先审查/处理 PR #2，再由负责人安排 Phase3 的独立本地分支或提交推送 PR；不把 Phase3 推入修复 PR，不直接推 develop/main|
+|I20|B `685bc97` 的 `V3__manual_portfolio_plan.sql` 与 A V3 重号；模拟副本改 V7 后 V1→V7 +59项通过，但真实 B 分支未改|B/A 迁移集成|已模拟验证，真实协调待办|先合入 A 的 V3–V6，B rebase 后把未发布手动作业迁移改为下一空闲版本（模拟用 V7）；如某库已用冲突 V3 执行过 B 脚本，需负责人确认备份/兼容方案，不改已执行历史|
+|I21|C `f8df1a3` 已修复同账户并发并移除6只断言，但仍保留旧 `fund/Funds`；其 P3-C-01 接入 FundQueryService 仍待 develop 出现公共查询，由 C 负责接入/清理|C/A 代码清理|模拟合并测试通过，C侧接入待办|模拟副本 A+C 真实测试 C 6项通过；合并后由 C 按 P3-C-01 改用自己的账户侧调用/移除重复查询，不跳过并发断言|
+|I22|C `AccountRebalances` 外层默认 RR，A 内层 READ_COMMITTED 不覆盖外层；B ManualPlans 外层 RR 且仍走旧 `Orders.create` 过渡|事务/并发/后续迁移|已测试的控制边界|保持先升序账户锁+锁定读，新增调用优先 `createPlanOrders`；未做多实例/高并发压测，Phase4 异步化前需重新评估锁持有时间与隔离|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 复审/残留注意项（2026-12-22）
+
+|编号|事项|影响|状态/责任|建议|
+|---|---|---|---|---|
+|PR4-01|原版决策先锁订单再锁账户，与制单先账户后订单反向；真实 HTTP P-first 可稳定复现 MySQL Deadlock、交易员500|PR #4 阻塞合并|**已修复自测，待复审**（A）|本地 `Orders`/`Decisions` 改动与两新测试；两方向各连续5次真实库/HTTP、最终全量70通过；PR #4 暂缓，未提交推送|
+|PR4-02|若将来用外层 RR 事务包住 `Decisions.decide`，Spring 内层 RC 会加入外层不覆盖；当前唯一 HTTP 调用无外层，实际最外层是 Decisions RC|未来编排变更风险|设计约束（A/集成）|保持决策入口为最外层 RC；如新增外层须像 C 一样先账户锁再普通读或用当前读，勿假设内层注解生效|
+|PR4-03|D `Corrections.resend` 既有首轮 `SELECT … FOR UPDATE` 关联 settlement/trade_item/trade_order 先于 `accounts.lock`；本次只修制单/执行复现路径，未改 D|差错重发与并发执行的共享锁审计|保留待 D/A 后续复审|全量差错重发回归通过；未来 D 回执/重发统一遵循账户→订单/交割锁序并复核该查询。Phase4 WIP仍在 stash，未改 D 分支|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:32:07 +08:00
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:33:21 +08:00
+
+## Phase 4 联调/审查注意项（2026-12-22）
+
+|编号|事项|状态/责任|影响与建议|
+|---|---|---|---|
+|P4-I01|D最新`SettlementReceipts`（`origin/feature/settlement-correction@5ff13e2`）未在真实develop，A本地HTTP仍由Decisions直接编排交割写入；A已补D所需`Orders.recordItemResult`等共享桥接|待D/A真实合入协调|temp模拟合并REST/直接回执测试通过；建议D合入最新develop后统一由A Decisions保留编排或回调D ingest，同时保留OrderStatePolicy/明细状态/输入trim契约，双套测试复跑。未改D分支|
+|P4-I02|模拟合并唯一失败：D旧`Phase3RebalanceContractTest:302`期望不存在账户9999的ACCOUNT计划返回“没有匹配且需要调整的账户”，最新C返回409“财富账户不存在”|D测试/契约待同步|不是A Phase4回归失败，未删/改D断言；D rebase最新develop时更新其不存在账户合同测试。真实develop无D提交故未发生|
+|P4-I03|A Phase4为本地未提交WIP；原`stash@{0}`保留（已apply未drop），本地HEAD=`origin/develop@0b78372`领先旧origin/feature/trade-order@95dbb34|待负责人审查/授权|未commit/push/PR；继续前请以工作区+备份为准，审查后按授权提交/推送新PR，不夹入无关阶段。|
+|P4-I04|A `Decisions`直接验证/写入交割表以在D未合入时完成A可测部分，D最新SettlementReceipts另有更丰富幂等重放/直接调用；两实现并存仅模拟合并验证|架构/契约衔接|真实合入时由负责人确认唯一入口，避免双实现漂移；A HTTP/前端T12证据来自A Decisions，不冒称D实盘。此前PR4-02外层RR约束仍适用|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
 > 修改者签名：Pan　|　修改时间：2026-12-22 19:53:44 +08:00
+
+## Phase 5 集成后问题状态（2026-12-23）
+
+|编号|事项|状态/责任|说明|
+|---|---|---|---|
+|P4-I01/I04|A/D回执双实现、D未真实入分支|**本地集成已解决（待审查）**|A Decisions唯一HTTP编排委托D SettlementReceipts；D代码/页面通过本地合并进入feature/trade-order，未推送/合develop；不再宣称“D未合入当前本地分支”|
+|P4-I02|D旧错误文案测试|**本地集成已对齐**|不存在账户9999 ACCOUNT计划409改断言最新C“财富账户不存在”，8项通过；D远程未改|
+|P5-I01|D直接回执原先先订单锁后账户锁可能重演PR4|**已修复自测**|SettlementReceipts.ingest先定位+账户锁再lockForResult；单测桩更新验证账户锁/拒绝无写入，PR4回归通过|
+|P5-I02|同类基金具体分类、全局重试上限、再次失败人工停止条件（D I02）|业务待确认（负责人/D）|保持既有同类/code<>来源目标/每失败记录一次重发；再次失败生成新失败记录可继续替换由D真实测试证明，不虚构上限；异步/冲正/真实网关未实现|
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

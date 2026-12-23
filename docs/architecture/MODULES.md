@@ -82,3 +82,38 @@ A 兼管系统集成。分支与日志见[协作规范](../development/COLLABORA
 详见 [审查修复日志](../development/logs/trade-order/2026-12-22-review-fixes.md)。
 
 > 修改者签名：Pan　|　修改时间：2026-12-22 18:49:32 +08:00
+
+## Phase 3 模块协作补充（2026-12-22）
+
+|模块/层|职责|
+|---|---|
+|`order`（A）|`TradeOrderAssembler` 统一装配、`TradeOrderCommandServiceImpl.createPlanOrders` 原子计划批次、`TradeOrderCommandService` 新方法；`Orders` 为旧调用适配；继续拥有订单/明细/范围/幂等/快照/CREATE 日志，不计算调仓方案、不调用网关。|
+|`portfolio_rebalance/Plans`（B/C 共用，A 集成适配）|保留原账户锁/匹配/Allocation/响应；删除自行写计划和逐户旧调用，委托订单服务原子计划制单。B `ManualPlans` 原样调用旧 Orders 可过渡；C `AccountRebalances` 经 Plans 自动统一，C 仍负责其查询与后续 FundQueryService 接入。|
+|`settlement`/`correction`（D）|不改 D 文件；`Decisions` 执行前基金复核/状态流与 `Corrections→Orders.createCorrection` 仅回归，通用 HTTP 继续拒绝 CORRECTION。|
+|数据库|Phase 3 无新增迁移；V5 范围表/实际计划写入现在由统一批次服务维护；模拟合并 B 的 V3 manual 需重编号 V7，非 A 分支改动。|
+
+更细的 T01–T09、跨分支模拟结果见 [Phase 3 日志](../development/logs/trade-order/2026-12-22-phase-3-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 19:38:48 +08:00
+
+## PR #4 共享衔接（2026-12-22）
+
+`order.Orders` 增加只读 `findAccountId` 供 `settlement.Decisions` 先定位再按账户→订单顺序加锁；`Decisions` 签名/返回及内部交割写入未变，最外层RC。`order` 不调用持仓/交割Mapper，`settlement` 仍共享编排，B/C制单/D差错既有入口不改。详见 [修复日志](../development/logs/trade-order/2026-12-22-pr4-deadlock-fix.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 20:24:59 +08:00
+
+## Phase 4 模块职责补充（2026-12-22）
+
+|模块|Phase 4职责/共享|
+|---|---|
+|`order`（A）|`OrderStatePolicy`唯一转换/汇总；`Orders.finish`条件更新+审计、`recordItemResult`供D回执逐笔；`TradeOrderLogVO`/QueryMapper日志分页；列表itemCount/明细failureReason只读查询；仍不调用其他模块Mapper/不写交割逻辑|
+|`settlement.Decisions`（共享编排）|A决策入口：保留账户→订单锁/RC，输入规范化、回执完整性校验、逐笔交割/明细/持仓原子写入/汇总；D最新SettlementReceipts保持独立渠道，尚未真实合入，模拟合并/共享方法证据见Phase4日志|
+|`system`/安全/前端|TradeController Decision参数由服务trim校验；GET logs两角色只读；共用`TradeOrderDecision.vue`仅交易员PENDING可操作，ApiError/详情请求序号/历史独立错误；B/C页面/算法/D差错未改|
+
+> 修改者签名：Pan　|　修改时间：2026-12-22 21:02:14 +08:00
+
+## Phase 5 模块边界更新（2026-12-23）
+
+- 上文Phase4“Decisions直接写交割/持仓、D尚未合入本地”的状态由本节更新：本地feature/trade-order已并入D 5ff13e2，`settlement.Decisions` 唯一HTTP编排并委托D `SettlementReceipts.ingest`；A不再直接写交割/持仓，D负责入账/幂等/冲突/持仓划转/交割查询/替代重发；Orders继续状态策略/终态审计/共享recordItemResult。详细文件/测试见Phase5日志。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

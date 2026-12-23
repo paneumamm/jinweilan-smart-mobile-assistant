@@ -46,7 +46,12 @@ public class SettlementReceipts {
     @Transactional
     public String ingest(long orderId, List<TradingGateway.Execution> results, String actor) {
         require(results != null && !results.isEmpty(), "无交割结果");
+        // Phase 5 / PR #4 统一锁序：先无锁定位所属账户，再账户行锁、最后订单锁定读；与制单并发不再反向等待。
+        Integer locatedAccount = orders.findAccountId(orderId);
+        require(locatedAccount != null, "交易单不存在或已处理");
+        accounts.lock("ACCOUNT", locatedAccount);
         Orders.OrderState order = orders.lockForResult(orderId);
+        require(order.accountId() == locatedAccount, "交易单账户与锁定账户不一致");
         require(!"REJECTED".equals(order.status()), "交易单已驳回，不能接收交割回执");
 
         List<SettlementItem> items = settlements.findItems(orderId);
@@ -62,8 +67,6 @@ public class SettlementReceipts {
             existingByExecution.put(settlement.executionId(), settlement);
             existingByItem.put(settlement.itemId(), settlement);
         }
-
-        accounts.lock("ACCOUNT", order.accountId());
 
         Set<Long> claimedItems = new HashSet<>(existingByItem.keySet());
         for (TradingGateway.Execution execution : incoming.values()) {

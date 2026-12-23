@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElAlert, ElButton, ElConfigProvider, ElMessageBox, ElPagination } from 'element-plus'
+import { ElAlert, ElButton, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { api, session, type Workspace } from '../../api/trade'
+import TradeOrderDecision from '../../components/TradeOrderDecision.vue'
 import {
   fetchOrders, sourceLabels, statusLabels,
   type OrderSourceType, type OrderStatus, type TradeOrderListVO,
@@ -14,10 +15,8 @@ const total = ref(0)
 const page = ref(1)
 const size = ref(20)
 const loading = ref(false)
-const busy = ref(false)
 const error = ref('')
-const note = ref('')
-const scenario = ref('SUCCESS')
+const decisionNotice = ref<{ type: 'success' | 'warning' | 'error' | 'info'; text: string } | null>(null)
 const filters = reactive({
   orderNo: '',
   sourceType: '',
@@ -85,7 +84,7 @@ async function load() {
 
 async function search() {
   page.value = 1
-  note.value = ''
+  decisionNotice.value = null
   await load()
 }
 
@@ -96,53 +95,22 @@ function reset() {
   filters.status = ''
   filters.from = ''
   filters.to = ''
-  scenario.value = 'SUCCESS'
-  note.value = ''
+  decisionNotice.value = null
   error.value = ''
   void search()
 }
 
 function onPageChange(next: number) {
   page.value = next
-  note.value = ''
+  decisionNotice.value = null
   void load()
 }
 
 function onSizeChange(next: number) {
   size.value = next
   page.value = 1
-  note.value = ''
+  decisionNotice.value = null
   void load()
-}
-
-async function send(id: number, body: object) {
-  if (busy.value) return
-  busy.value = true
-  note.value = ''
-  error.value = ''
-  try {
-    const result = await api<string>('orders/' + id + '/decision', body)
-    note.value = '交易单 #' + id + ' 已处理 · ' + (statusLabels[result] || result)
-    await load()
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    busy.value = false
-  }
-}
-
-async function decide(order: TradeOrderListVO) {
-  await send(order.id, { scenario: scenario.value })
-}
-
-async function reject(order: TradeOrderListVO) {
-  const answer = await ElMessageBox.prompt('填写驳回原因（最多 200 字）', '驳回交易单 #' + order.id, {
-    inputPattern: /^.{1,200}$/,
-    inputErrorMessage: '请填写有效原因',
-    confirmButtonText: '确认驳回',
-    cancelButtonText: '取消',
-  }).catch(() => null)
-  if (answer) await send(order.id, { rejection: answer.value })
 }
 
 onMounted(() => {
@@ -156,11 +124,11 @@ onMounted(() => {
     <div class="bar">
       <h2>交易单管理</h2>
       <span class="muted">{{ advisor ? '投顾视图' : '交易员视图' }} · 分页查询</span>
-      <button :disabled="loading" @click="note = ''; load()">刷新</button>
+      <button :disabled="loading" @click="decisionNotice = null; load()">刷新</button>
     </div>
 
     <ElAlert v-if="error" :title="error" type="error" show-icon @close="error = ''"/>
-    <ElAlert v-if="note" :title="note" type="success" show-icon @close="note = ''"/>
+    <ElAlert v-if="decisionNotice" :title="decisionNotice.text" :type="decisionNotice.type" show-icon @close="decisionNotice = null"/>
 
     <form class="tools filters" @submit.prevent="search">
       <label>交易单号
@@ -194,18 +162,6 @@ onMounted(() => {
       <ElButton @click="reset">重置</ElButton>
     </form>
 
-    <div v-if="!advisor" class="tools">
-      <label>模拟结果（沿用 Phase 1）
-        <select v-model="scenario" aria-label="模拟结果">
-          <option value="SUCCESS">全部成功</option>
-          <option value="FAIL">全部失败</option>
-          <option value="PARTIAL">首笔成功，其余失败</option>
-          <option value="TIMEOUT">提交超时</option>
-        </select>
-      </label>
-      <small>下单、驳回继续沿用既有 Phase 1 模拟决策；完整操作历史与状态机将在 Phase 4 统一完善，详见详情页操作记录。</small>
-    </div>
-
     <p v-if="loading" class="empty">正在加载交易单…</p>
     <template v-else-if="orders.length">
       <div class="scroll">
@@ -235,10 +191,7 @@ onMounted(() => {
               <td>{{ time(o.createdAt) }}</td>
               <td>
                 <RouterLink :to="'/trade-order/' + o.id">查看详情</RouterLink>
-                <template v-if="!advisor && o.status === 'PENDING'">
-                  <button :disabled="busy" @click="decide(o)">一键下单</button>
-                  <button :disabled="busy" @click="reject(o)">驳回</button>
-                </template>
+                <TradeOrderDecision :order="o" @changed="load" @notify="decisionNotice = $event"/>
               </td>
             </tr>
           </tbody>

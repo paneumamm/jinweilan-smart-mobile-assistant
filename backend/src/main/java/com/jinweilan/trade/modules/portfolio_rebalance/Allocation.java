@@ -11,20 +11,26 @@ public record Allocation(int account, BigDecimal cash, Map<String,BigDecimal> ho
         return holdings.keySet().equals(weights.keySet());
     }
 
-    public List<Leg> trades() {
+    public Map<String,BigDecimal> targetAmounts() {
         BigDecimal total = holdings.values().stream().reduce(cash,BigDecimal::add);
         require(weights.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add)
                 .compareTo(BigDecimal.ONE)==0, "组合权重合计必须为 1");
-        Map<String,BigDecimal> delta = new TreeMap<>();
-        holdings.forEach((code,value) -> delta.put(code,value.negate()));
+        Map<String,BigDecimal> amounts = new TreeMap<>();
         BigDecimal residue = total;
         var codes = new TreeSet<>(weights.keySet());
         for (String code : codes) {
             BigDecimal target = code.equals(codes.last()) ? residue :
                     total.multiply(weights.get(code)).setScale(2,RoundingMode.DOWN);
             residue = residue.subtract(target);
-            delta.merge(code,target,BigDecimal::add);
+            amounts.put(code, target);
         }
+        return amounts;
+    }
+
+    public List<Leg> trades() {
+        Map<String,BigDecimal> delta = new TreeMap<>();
+        holdings.forEach((code,value) -> delta.put(code,value.negate()));
+        targetAmounts().forEach((code,target) -> delta.merge(code,target,BigDecimal::add));
         delta.put("", cash.negate());
         List<Leg> legs = new ArrayList<>();
         for (var dest : delta.entrySet()) {

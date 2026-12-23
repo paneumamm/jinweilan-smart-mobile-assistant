@@ -299,7 +299,8 @@ class Phase3RebalanceContractTest {
         assertEquals("组合权重合计必须为 1", badWeights.path("message").asText());
         var missing = call(advisor, "plans",
                 Map.of("scope", "ACCOUNT", "subject", 9999, "requestId", UUID.randomUUID()), 409);
-        assertEquals("没有匹配且需要调整的账户", missing.path("message").asText());
+        // Phase 5 与最新 C 集成契约对齐：账户不存在先由账户域明确拒绝，不再误报“没有匹配”。
+        assertEquals("财富账户不存在", missing.path("message").asText());
     }
 
     @Test

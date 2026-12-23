@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElAlert, ElMessageBox } from 'element-plus'
 import { api, session, type Workspace, type Item } from '../api/trade'
+import ManualRebalance from './portfolio/ManualRebalance.vue'
+import PortfolioCatalog from './portfolio/PortfolioCatalog.vue'
 import PortfolioOverview from './portfolio/PortfolioOverview.vue'
 
 const route = useRoute()
@@ -10,7 +12,18 @@ const data = ref<Workspace>()
 const busy = ref(false)
 const error = ref('')
 const note = ref('')
-const portfolio = ref(1)
+const portfolio = computed(() => data.value?.portfolios.find(p => String(p.id) === route.query.portfolio))
+const editing = ref(false)
+const pending = computed(() => {
+  const ids = new Set(data.value?.orders.filter(o => o.status === 'PENDING').map(o => o.account_id))
+  return selected.value.filter(a => ids.has(a.id)).map(a => a.id)
+})
+async function created(ids: number[]) {
+  editing.value = false
+  batchFilter.value = 'all'
+  note.value = '标准配置已更新，已生成交易单 #' + ids.join('、#')
+  await refresh()
+}
 const batchFilter = ref<'all' | 'adjust' | 'balanced' | 'excluded'>('all')
 const account = ref(0)
 const kind = ref('')
@@ -20,7 +33,7 @@ const advisor = computed(()=>session.value?.role==='advisor')
 const batch = computed(()=>route.path==='/portfolio-rebalance')
 const correction = computed(()=>route.path==='/correction')
 const planning = computed(()=>batch.value || route.path==='/account-rebalance')
-const selected = computed(()=>data.value?.accounts.filter(a=>batch.value?a.portfolio_id===portfolio.value:a.id===account.value) || [])
+const selected = computed(()=>data.value?.accounts.filter(a=>batch.value?a.portfolio_id===portfolio.value?.id:a.id===account.value) || [])
 const visibleAccounts = computed(() => {
   if (!batch.value || batchFilter.value === 'all') return selected.value
   return selected.value.filter(a => {
@@ -29,7 +42,12 @@ const visibleAccounts = computed(() => {
     return a.matches && a.preview.length > 0
   })
 })
-watch(portfolio, () => { batchFilter.value = 'all' })
+watch(() => route.fullPath, () => {
+  editing.value = false
+  batchFilter.value = 'all'
+  note.value = ''
+  error.value = ''
+})
 const orders = computed(()=>data.value?.orders.filter(o=>(!account.value || o.account_id===account.value)
   && (!kind.value || o.kind===kind.value)) || [])
 const results = computed(()=>data.value?.items.filter(i=>i.settlement_id && (!correction.value || i.outcome==='FAIL')
@@ -48,7 +66,6 @@ async function refresh() {
   busy.value=true
   try {
     data.value=await api<Workspace>('workspace')
-    if (!portfolio.value || !data.value.portfolios.some(p=>p.id===portfolio.value)) portfolio.value=data.value.portfolios[0]?.id || 0
     if (route.path==='/account-rebalance' && !account.value) account.value=data.value.accounts[0]?.id || 0
   } catch(e) { error.value=(e as Error).message }
   finally { busy.value=false }
@@ -79,12 +96,15 @@ const eligible=computed(()=>selected.value.filter(a=>(!batch.value||a.matches)&&
 const dated=computed(()=>results.value.filter(i=>!date.value || new Date(i.settled_at).toLocaleDateString('sv-SE')===date.value))
 watch(()=>route.path,()=>{date.value='';scenario.value='SUCCESS'})
 async function plan() {
+  const scope = batch.value ? 'PORTFOLIO' : 'ACCOUNT'
+  const subject = batch.value ? portfolio.value?.id : account.value
+  if (!subject || !eligible.value.length || busy.value) return
+  const location = route.fullPath
   const ids=eligible.value.map(a=>a.id).join('、')
   const ok=await ElMessageBox.confirm('将为账户 '+ids+' 生成交易单。'+(batch.value?'列表筛选不改变制单范围。':''),'确认调仓范围',
     {confirmButtonText:'确认制单',cancelButtonText:'取消'}).catch(()=>false)
-  if (!ok) return
-  return send('plans',{scope:batch.value?'PORTFOLIO':'ACCOUNT',
-    subject:batch.value?portfolio.value:account.value,requestId:crypto.randomUUID()})
+  if (!ok || route.fullPath !== location) return
+  return send('plans', { scope, subject, requestId: crypto.randomUUID() })
 }
 async function reject(id:number) {
   const answer=await ElMessageBox.prompt('填写驳回原因（最多 200 字）','驳回交易单 #'+id,
@@ -97,15 +117,20 @@ async function reject(id:number) {
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor?'投顾':'交易员' }}视图</span>
-      <button @click="note='';refresh()" :disabled="busy">刷新</button>
+      <button v-if="!editing" @click="note='';refresh()" :disabled="busy">刷新</button>
     </div>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <ElAlert v-if="note" :title="note" type="success" @close="note=''"/>
-    <template v-if="data">
+    <PortfolioCatalog v-if="data && batch && !portfolio" :data="data"/>
+    <ManualRebalance :key="route.fullPath + JSON.stringify(selected[0]?.snapshot.weights)" v-else-if="data && batch && portfolio && advisor && editing && selected[0]"
+      :portfolio="portfolio.id" :name="portfolio.name" :original="selected[0].snapshot.weights"
+      :funds="data.funds" :pending="pending" :refreshing="busy" @refresh="refresh" @close="editing = false" @created="created"/>
+    <template v-else-if="data">
       <div class="tools">
-        <label v-if="batch">标准组合
-          <select v-model="portfolio"><option v-for="p in data.portfolios" :key="p.id" :value="p.id">{{p.name}}</option></select>
-        </label>
+        <template v-if="batch">
+          <RouterLink to="/portfolio-rebalance">← 返回组合列表</RouterLink>
+          <strong>{{ portfolio?.name }}</strong>
+        </template>
         <label v-else>财富账户
           <select v-model="account"><option v-if="!planning" :value="0">全部账户</option>
             <option v-for="a in data.accounts" :key="a.id" :value="a.id">{{a.id}} · {{a.name}}</option>
@@ -121,12 +146,17 @@ async function reject(id:number) {
           <select v-model="scenario"><option value="SUCCESS">全部成功</option><option value="FAIL">全部失败</option>
             <option value="PARTIAL">首笔成功，其余失败</option><option value="TIMEOUT">提交超时</option></select>
         </label>
-        <ElButton v-if="planning && advisor" type="primary" :disabled="busy || !eligible.length" @click="plan">
+        <ElButton v-if="batch && advisor" type="primary" :disabled="busy || !selected.length"
+          @click="editing = true; note = ''; error = ''">手动调仓</ElButton>
+        <ElButton v-if="planning && advisor" :type="batch ? 'default' : 'primary'"
+          :disabled="busy || !eligible.length || (batch && !!pending.length)" @click="plan">
           生成{{batch?'组合':'单户'}}计划并制单（{{eligible.length}} 户）
         </ElButton>
         <button v-if="!planning" @click="date='';account=0;kind=''">重置筛选</button>
       </div>
       <template v-if="planning">
+        <ElAlert v-if="batch && pending.length" type="warning" :closable="false"
+          :title="'账户 ' + pending.join('、') + ' 有待处理交易单，请在交易单管理中处理后刷新。'"/>
         <PortfolioOverview v-if="batch" v-model="batchFilter" :accounts="selected" :funds="data.funds"/>
         <template v-else-if="selected[0]">
           <h2>账户持仓与目标配置</h2>

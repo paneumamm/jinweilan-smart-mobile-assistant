@@ -44,3 +44,9 @@ P1-08 已验证 104 的失败明细替换为 F06 后成功。再次失败的链�
 - 验证：全量 `mvn verify` 41 项通过（含差错重发闭环与再次失败链路），`npm run build` 通过；再次失败可继续形成新失败交割已由测试证明，但 I02 的全局重试上限与同类分类规则仍需确认。[Phase 5–7 日志](../development/logs/settlement-correction/2026-12-21-phase5-7.md)
 
 > 修改者签名：lcy13　|　修改时间：2026-12-21 12:28:48 +08:00
+
+## Phase 5 A/D 收口说明（2026-12-23，Pan 集成）
+
+- 合并 D 的失败筛选/同类替代/重发/历史查询及页面；投顾可生成CORRECTION新单，交易员仍只读差错入口，POST corrections权限不变。真实HTTP：失败交割3(F05/F02/F01)，F05替代仅F06/混合；匿名401/trader403；advisor重发返回新单#2 CORRECTION PENDING2000；重复请求409；UNRETRIED由3→2、RETRIED=1；新单再次SUCCESS后原3失败保留且历史显示F05→F06/#1→#2/成功；现金10000→8000、新增F06持仓2000且无重复入账。`repeatedFailureKeeps...` 真实库回归覆盖再次失败可继续替换。未虚构全局重试上限/分类业务确认；详见 [A Phase5 日志](../development/logs/trade-order/2026-12-23-phase-5-trade-order.md)。
+
+> 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00

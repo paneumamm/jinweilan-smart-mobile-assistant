@@ -36,6 +36,8 @@ class SettlementReceiptsTest {
 
     @BeforeEach
     void setUp() {
+        // Phase 5 / PR #4：D 回执服务也先按订单定位账户并取得账户锁，再锁定读订单。
+        when(orders.findAccountId(101L)).thenReturn(104);
         when(repository.findItems(101L)).thenReturn(items);
         when(repository.findByOrderId(101L)).thenAnswer(invocation -> List.copyOf(recorded));
         doAnswer(invocation -> {
@@ -156,7 +158,10 @@ class SettlementReceiptsTest {
 
         conflict(() -> receipts.ingest(101L, List.of(success(11L), success(12L)), "trader"), "已驳回");
         verify(repository, never()).findItems(anyLong());
-        verify(accounts, never()).lock(anyString(), anyInt());
+        verify(accounts).lock("ACCOUNT", 104);
+        verify(repository, never()).insert(anyString(), anyLong(), any(), any(), any());
+        verify(orders, never()).finish(anyLong(), anyString(), anyString(), any());
+        verify(positions, never()).transfer(anyInt(), any());
     }
 
     @Test
