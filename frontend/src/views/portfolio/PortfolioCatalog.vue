@@ -25,6 +25,9 @@ const portfolios = computed(() => props.data.portfolios.map(portfolio => {
     adjust: accounts.filter(a => a.matches && a.preview.length).length,
   }
 }))
+const statusLabels: Record<string, string> = {
+  OPEN: '开放', SUSPENDED: '暂停', CLOSED: '关闭', ACTIVE: '有效', INACTIVE: '停用',
+}
 const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 8 })
 </script>
 
@@ -64,17 +67,21 @@ const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFra
     </div>
     <div class="scroll">
       <table aria-label="基金池">
-        <thead><tr><th>基金代码</th><th>基金名称</th><th>基金类型</th><th>所属组合（按可用快照）</th></tr></thead>
+        <thead><tr><th>基金代码</th><th>基金名称</th><th>基金类型</th><th>风险等级</th><th>申购 / 赎回</th><th>状态</th><th>所属组合（按可用快照）</th></tr></thead>
         <tbody>
           <tr v-for="f in funds" :key="f.code">
             <td>{{ f.code }}</td><td>{{ f.name }}</td><td>{{ f.category }}</td>
+            <td>{{ f.risk_level || '—' }}</td>
+            <td><span :class="{'restricted': f.subscription_status !== 'OPEN'}">{{ statusLabels[f.subscription_status || ''] || '—' }}</span>
+              / <span :class="{'restricted': f.redemption_status !== 'OPEN'}">{{ statusLabels[f.redemption_status || ''] || '—' }}</span></td>
+            <td><span class="tag" :class="f.status === 'ACTIVE' ? 'status-success' : 'status-fail'">{{ statusLabels[f.status || ''] || '未知' }}</span></td>
             <td>
               <span v-for="p in portfolios.filter(p => p.components.some(([code]) => code === f.code))"
                 :key="p.id" class="tag">{{ p.name }}</span>
               <span class="unassigned muted">—</span>
             </td>
           </tr>
-          <tr v-if="!funds.length"><td colspan="4" class="empty">
+          <tr v-if="!funds.length"><td colspan="7" class="empty">
             暂无符合条件的基金
             <button v-if="query || category" @click="query = ''; category = ''">清空筛选</button>
           </td></tr>
@@ -96,6 +103,7 @@ h2 small { font-weight: 400 }
 .pool-tools .el-input { width: 235px; max-width: 100% }
 .tag { margin-right: 5px }
 .tag + .unassigned { display: none }
+.restricted { color: #b53b2d }
 @media (max-width: 680px) {
   .pool-tools h2 { width: 100% }
   .pool-tools .el-input { flex: 1; min-width: 160px }

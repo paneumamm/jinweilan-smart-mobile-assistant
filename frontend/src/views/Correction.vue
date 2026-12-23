@@ -211,8 +211,12 @@ watch(() => session.value?.token, (token) => {
 
 <template>
   <div class="module-page correction-page">
-    <h1>{{ $route.meta.title }}</h1>
-    <p>{{ $route.meta.desc }} 教学模拟，不会发送真实交易。</p>
+    <div class="bar">
+      <h2>{{ $route.meta.title }}</h2>
+      <span class="muted">{{ advisor ? '投顾' : '交易员' }}视图</span>
+      <button :disabled="fLoading || hLoading" @click="tab === 'history' ? loadHistory() : loadFailed()">刷新</button>
+    </div>
+    <p class="page-description">{{ $route.meta.desc }}</p>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <ElAlert v-if="note" :title="note" type="success" @close="note=''"/>
     <section v-if="!session">请先登录后查看差错处理信息。<RouterLink to="/login">前往登录 →</RouterLink></section>
@@ -235,16 +239,18 @@ watch(() => session.value?.token, (token) => {
               <ElInput v-model="fCategory" clearable placeholder="如：混合" style="width: 140px"
                        @keyup.enter="searchFailed" @clear="searchFailed"/>
             </label>
-            <ElButton type="primary" :loading="fLoading" @click="searchFailed">查询</ElButton>
-            <ElButton @click="resetFailed">重置</ElButton>
+            <div class="action-group"><ElButton type="primary" :loading="fLoading" @click="searchFailed">查询</ElButton>
+              <ElButton @click="resetFailed">重置</ElButton></div>
           </div>
 
-          <ElTable :data="failed" stripe empty-text="暂无失败交割单">
+          <ElTable :data="failed" stripe :empty-text="fLoading ? '正在加载失败交割…' : '暂无失败交割单'">
             <ElTableColumn prop="settlementId" label="交割单" width="80"/>
             <ElTableColumn label="账户" min-width="120">
               <template #default="{ row }">{{ row.accountId }} · {{ row.accountName }}</template>
             </ElTableColumn>
-            <ElTableColumn prop="orderId" label="原交易单" width="90"/>
+            <ElTableColumn label="原交易单" width="90">
+              <template #default="{ row }"><RouterLink :to="'/trade-order/' + row.orderId">#{{ row.orderId }}</RouterLink></template>
+            </ElTableColumn>
             <ElTableColumn label="原来源 → 原目标" min-width="190">
               <template #default="{ row }">
                 {{ fundName(row.sourceName, row.sourceCode) }} → {{ fundName(row.targetName, row.targetCode) }}
@@ -259,7 +265,7 @@ watch(() => session.value?.token, (token) => {
             </ElTableColumn>
             <ElTableColumn label="重发" min-width="130">
               <template #default="{ row }">
-                <span v-if="row.newOrderId">#{{ row.newOrderId }} · {{ label[row.retryStatus] || row.retryStatus }}</span>
+                <RouterLink v-if="row.newOrderId" :to="'/trade-order/' + row.newOrderId">#{{ row.newOrderId }} · {{ label[row.retryStatus] || row.retryStatus }}</RouterLink>
                 <ElTag v-else type="warning">未重发</ElTag>
               </template>
             </ElTableColumn>
@@ -293,11 +299,11 @@ watch(() => session.value?.token, (token) => {
                 <ElOption label="已驳回" value="REJECTED"/>
               </ElSelect>
             </label>
-            <ElButton type="primary" :loading="hLoading" @click="searchHistory">查询</ElButton>
-            <ElButton @click="resetHistory">重置</ElButton>
+            <div class="action-group"><ElButton type="primary" :loading="hLoading" @click="searchHistory">查询</ElButton>
+              <ElButton @click="resetHistory">重置</ElButton></div>
           </div>
 
-          <ElTable :data="history" stripe empty-text="暂无重发记录">
+          <ElTable :data="history" stripe :empty-text="hLoading ? '正在加载重发记录…' : '暂无重发记录'">
             <ElTableColumn prop="settlementId" label="原交割单" width="90"/>
             <ElTableColumn label="账户" min-width="120">
               <template #default="{ row }">{{ row.accountId }} · {{ row.accountName }}</template>
@@ -341,7 +347,8 @@ watch(() => session.value?.token, (token) => {
         </ElTabPane>
       </ElTabs>
 
-      <ElDialog v-model="planVisible" title="差错处理方案" width="720px">
+      <ElDialog v-model="planVisible" title="差错处理方案" width="720px"
+        :close-on-click-modal="!pending" :close-on-press-escape="!pending" :show-close="!pending">
         <template v-if="selected">
           <ElDescriptions :column="2" border>
             <ElDescriptionsItem label="失败交割单">#{{ selected.settlementId }}</ElDescriptionsItem>
@@ -365,7 +372,7 @@ watch(() => session.value?.token, (token) => {
           <p v-else>确认后将生成 CORRECTION 待处理交易单，由交易员复核处理；原始失败记录保留。新单若再次失败，可在“待处理失败交割”继续处理。</p>
         </template>
         <template #footer>
-          <ElButton @click="planVisible=false">取消</ElButton>
+          <ElButton :disabled="pending" @click="planVisible=false">取消</ElButton>
           <ElButton type="primary" :loading="pending" :disabled="!target" @click="submitPlan">确认并生成重发交易单</ElButton>
         </template>
       </ElDialog>

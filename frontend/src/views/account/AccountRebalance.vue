@@ -324,7 +324,7 @@ onBeforeUnmount(stopPolling)
                 </td>
                 <td>{{ kindLabel[order.kind] ?? order.kind }}</td>
                 <td>
-                  <span class="tag" :class="{ neutral: order.status !== 'PENDING' }">
+                  <span class="tag" :class="'status-' + order.status.toLowerCase()">
                     {{ orderStatusLabel[order.status] ?? order.status }}
                   </span>
                 </td>

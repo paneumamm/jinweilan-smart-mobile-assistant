@@ -27,7 +27,7 @@ export interface Item {
 }
 export interface Workspace {
   accounts:Account[]
-  funds:{code:string; name:string; category:string}[]
+  funds:{code:string; name:string; category:string; risk_level?:string; status?:string; subscription_status?:string; redemption_status?:string}[]
   portfolios:{id:number; name:string}[]
   orders:{id:number; account_id:number; kind:string; scope:string; status:string; rejection:string; created_at:string}[]
   items:Item[]

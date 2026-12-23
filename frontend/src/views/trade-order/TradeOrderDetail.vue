@@ -147,7 +147,7 @@ watch(() => route.params.id, raw => {
           <small>交易单编号</small>
           <strong>{{ order.orderNo }}</strong>
         </div>
-        <span class="tag" :class="{ neutral: order.status !== 'PENDING' }">{{ label(statusLabels, order.status) }}</span>
+        <span class="tag" :class="'status-' + order.status.toLowerCase()">{{ label(statusLabels, order.status) }}</span>
         <div class="amount">
           <small>申请总金额（元）</small>
           <strong>{{ money(order.totalAmount) }}</strong>
@@ -290,4 +290,11 @@ h3:before{content:"";width:3px;height:14px;background:var(--green)}
 .logs-retry{display:flex;align-items:center;gap:12px;font-size:12px;color:#7b899b;padding:8px 2px}
 .logs-retry button{border:1px solid #d5dfe8;background:#fff;border-radius:3px;padding:5px 12px;color:#2b6d7c;cursor:pointer}
 .log-pager{display:flex;justify-content:flex-end;margin-top:14px}
+@media(max-width:780px){
+  .headline{flex-wrap:wrap;padding:14px;gap:10px}
+  .headline strong{font-size:17px;overflow-wrap:anywhere}
+  .headline .amount{margin-left:0;width:100%;text-align:left}
+  .facts{grid-template-columns:1fr}
+  .decision-row{padding:10px}
+}
 </style>

@@ -113,8 +113,12 @@ watch(() => session.value?.token, (token) => {
 
 <template>
   <div class="module-page settlement-page">
-    <h1>{{ $route.meta.title }}</h1>
-    <p>{{ $route.meta.desc }} 教学模拟，不会发送真实交易。</p>
+    <div class="bar">
+      <h2>{{ $route.meta.title }}</h2>
+      <span class="muted">{{ session?.role === 'advisor' ? '投顾' : '交易员' }}视图</span>
+      <button :disabled="loading" @click="load">刷新</button>
+    </div>
+    <p class="page-description">{{ $route.meta.desc }}</p>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <section v-if="!session">请先登录后查看交割信息。<RouterLink to="/login">前往登录 →</RouterLink></section>
     <template v-else>
@@ -143,11 +147,11 @@ watch(() => session.value?.token, (token) => {
           <ElInput v-model="category" clearable placeholder="如：混合" style="width: 120px"
                    @keyup.enter="search" @clear="search"/>
         </label>
-        <ElButton type="primary" :loading="loading" @click="search">查询</ElButton>
-        <ElButton @click="reset">重置</ElButton>
+        <div class="action-group"><ElButton type="primary" :loading="loading" @click="search">查询</ElButton>
+          <ElButton @click="reset">重置</ElButton></div>
       </div>
 
-      <ElTable :data="rows" stripe empty-text="暂无交割结果">
+      <ElTable :data="rows" stripe :empty-text="loading ? '正在加载交割结果…' : '暂无交割结果'">
         <ElTableColumn prop="settlementId" label="交割单" width="80"/>
         <ElTableColumn label="时间" width="160">
           <template #default="{ row }">{{ time(row.settledAt) }}</template>
@@ -155,7 +159,9 @@ watch(() => session.value?.token, (token) => {
         <ElTableColumn label="账户" min-width="120">
           <template #default="{ row }">{{ row.accountId }} · {{ row.accountName }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="orderId" label="交易单" width="80"/>
+        <ElTableColumn label="交易单" width="90">
+          <template #default="{ row }"><RouterLink :to="'/trade-order/' + row.orderId">#{{ row.orderId }}</RouterLink></template>
+        </ElTableColumn>
         <ElTableColumn label="类型" width="90">
           <template #default="{ row }">{{ label[row.orderKind] || row.orderKind }}</template>
         </ElTableColumn>
@@ -179,7 +185,7 @@ watch(() => session.value?.token, (token) => {
         </ElTableColumn>
         <ElTableColumn label="重发" width="120">
           <template #default="{ row }">
-            <span v-if="row.newOrderId">#{{ row.newOrderId }} · {{ label[row.retryStatus] || row.retryStatus }}</span>
+            <RouterLink v-if="row.newOrderId" :to="'/trade-order/' + row.newOrderId">#{{ row.newOrderId }} · {{ label[row.retryStatus] || row.retryStatus }}</RouterLink>
             <span v-else>—</span>
           </template>
         </ElTableColumn>

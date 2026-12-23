@@ -120,7 +120,9 @@ async function reject(id:number) {
       <button v-if="!editing" @click="note='';refresh()" :disabled="busy">刷新</button>
     </div>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
-    <ElAlert v-if="note" :title="note" type="success" @close="note=''"/>
+    <ElAlert v-if="note" :title="note" type="success" @close="note=''">
+      <RouterLink v-if="batch && advisor" to="/trade-order">查看交易单</RouterLink>
+    </ElAlert>
     <PortfolioCatalog v-if="data && batch && !portfolio" :data="data"/>
     <ManualRebalance :key="route.fullPath + JSON.stringify(selected[0]?.snapshot.weights)" v-else-if="data && batch && portfolio && advisor && editing && selected[0]"
       :portfolio="portfolio.id" :name="portfolio.name" :original="selected[0].snapshot.weights"
@@ -146,17 +148,21 @@ async function reject(id:number) {
           <select v-model="scenario"><option value="SUCCESS">全部成功</option><option value="FAIL">全部失败</option>
             <option value="PARTIAL">首笔成功，其余失败</option><option value="TIMEOUT">提交超时</option></select>
         </label>
-        <ElButton v-if="batch && advisor" type="primary" :disabled="busy || !selected.length"
-          @click="editing = true; note = ''; error = ''">手动调仓</ElButton>
-        <ElButton v-if="planning && advisor" :type="batch ? 'default' : 'primary'"
-          :disabled="busy || !eligible.length || (batch && !!pending.length)" @click="plan">
-          生成{{batch?'组合':'单户'}}计划并制单（{{eligible.length}} 户）
-        </ElButton>
+        <div v-if="planning && advisor" class="action-group">
+          <ElButton v-if="batch" type="primary" :disabled="busy || !selected.length"
+            @click="editing = true; note = ''; error = ''">手动调仓</ElButton>
+          <ElButton :type="batch ? 'default' : 'primary'"
+            :disabled="busy || !eligible.length || (batch && !!pending.length)" @click="plan">
+            生成{{batch?'组合':'单户'}}计划并制单（{{eligible.length}} 户）
+          </ElButton>
+        </div>
         <button v-if="!planning" @click="date='';account=0;kind=''">重置筛选</button>
       </div>
       <template v-if="planning">
         <ElAlert v-if="batch && pending.length" type="warning" :closable="false"
-          :title="'账户 ' + pending.join('、') + ' 有待处理交易单，请在交易单管理中处理后刷新。'"/>
+          :title="'账户 ' + pending.join('、') + ' 有待处理交易单，请处理后刷新。'">
+          <RouterLink :to="{ path: '/trade-order', query: { status: 'PENDING' } }">查看待处理交易单</RouterLink>
+        </ElAlert>
         <PortfolioOverview v-if="batch" v-model="batchFilter" :accounts="selected" :funds="data.funds"/>
         <template v-else-if="selected[0]">
           <h2>账户持仓与目标配置</h2>
@@ -181,7 +187,9 @@ async function reject(id:number) {
                 <td><div v-for="(l,i) in a.preview" :key="i">{{money(l.amount)}}</div></td>
               </template>
               <template v-else><td>—</td><td>—</td></template>
-              <td><span class="tag" :class="{neutral:batch&&!a.matches}">{{batch&&!a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标'}}</span></td>
+              <td><span class="tag" :class="batch&&!a.matches ? 'neutral' : a.preview.length ? 'status-pending' : 'status-success'">{{batch&&!a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标'}}</span>
+                <div v-if="batch && pending.includes(a.id)" class="muted"><RouterLink :to="{ path: '/trade-order', query: { status: 'PENDING', accountId: a.id } }">有待处理交易单</RouterLink></div>
+              </td>
             </tr>
           </tbody>
         </table></div>
@@ -225,5 +233,7 @@ async function reject(id:number) {
         <p v-if="!dated.length" class="empty">{{correction?'暂无失败交割单':'暂无交割结果'}}</p>
       </template>
     </template>
+    <p v-else-if="busy" class="empty" role="status">正在加载组合和账户数据…</p>
+    <p v-else class="empty">数据暂不可用 <button @click="refresh">重新加载</button></p>
   </div>
 </template>
