@@ -1,6 +1,8 @@
 package com.jinweilan.trade.modules.portfolio_rebalance;
 
 import com.jinweilan.trade.modules.account.Accounts;
+import com.jinweilan.trade.modules.order.RebalanceSnapshots;
+import java.util.TreeMap;
 import com.jinweilan.trade.modules.order.dto.CreatePlanOrdersRequest;
 import com.jinweilan.trade.modules.order.dto.CreateTradeOrderItemRequest;
 import com.jinweilan.trade.modules.order.dto.PlanAccountOrderRequest;
@@ -27,8 +29,11 @@ public class Plans {
     private final Accounts accounts;
     private final Portfolios portfolios;
     private final TradeOrderCommandService commands;
+    private final RebalanceSnapshots snapshots;
 
-    public Plans(Accounts accounts, Portfolios portfolios, TradeOrderCommandService commands) {
+    public Plans(Accounts accounts, Portfolios portfolios, TradeOrderCommandService commands,
+                 RebalanceSnapshots snapshots) {
+        this.snapshots = snapshots;
         this.accounts = accounts;
         this.portfolios = portfolios;
         this.commands = commands;
@@ -45,6 +50,7 @@ public class Plans {
         // 先按账户 ID 升序取得范围账户行锁，再进行快照/差额计算；重放时仍锁原范围、由订单服务返回原单。
         var ids = accounts.lock(planScope.name(), subject);
         List<PlanAccountOrderRequest> proposals = new ArrayList<>();
+        var allocations = new TreeMap<Integer, Allocation>();
         for (int account : ids) {
             var snapshot = portfolios.snapshot(account);
             if (planScope == PlanScope.PORTFOLIO && !snapshot.matches()) continue;
@@ -56,7 +62,16 @@ public class Plans {
                             leg.source() == null ? TradeDirection.SUBSCRIBE : TradeDirection.CONVERT, leg.amount()))
                     .toList();
             proposals.add(new PlanAccountOrderRequest(account, kind, items));
+            allocations.put(account, snapshot);
         }
-        return commands.createPlanOrders(new CreatePlanOrdersRequest(planScope, subject, actor, key, proposals)).orderIds();
+        var result = commands.createPlanOrders(new CreatePlanOrdersRequest(planScope, subject, actor, key, proposals));
+        if (!result.duplicate()) {
+            // 订单服务按账户编号升序制单，返回结果与该顺序一致。
+            var orders = result.orders().iterator();
+            for (var allocation : allocations.values()) {
+                snapshots.save(orders.next().orderId(), allocation);
+            }
+        }
+        return result.orderIds();
     }
 }

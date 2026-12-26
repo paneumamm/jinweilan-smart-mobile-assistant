@@ -72,7 +72,13 @@ class WorkflowTest {
         assertEquals(List.of(101,104),db.queryForList("SELECT account_id FROM trade_order ORDER BY account_id",Integer.class));
         assertEquals(List.of("F01","F02","F03"),db.queryForList("SELECT fund_code FROM portfolio_component ORDER BY fund_code",String.class));
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM holding WHERE account_id=101 AND fund_code='F03'",Integer.class));
-        for (var id : ids) request(trader,"orders/"+id+"/decision",Map.of("scenario","SUCCESS"),200);
+        for (var id : ids) {
+            request(trader,"orders/"+id+"/decision",Map.of("scenario","SUCCESS"),200);
+            var result = request(advisor,"orders/"+id+"/rebalance-result",null,200);
+            assertEquals(0, result.get("remaining").asInt());
+            assertEquals(3000, result.at("/rows/2/target").asInt());
+            assertEquals(3000, result.at("/rows/2/actual").asInt());
+        }
         for (int account : List.of(101,104)) {
             assertEquals(3000,db.queryForObject("SELECT amount FROM holding WHERE account_id=? AND fund_code='F03'",Integer.class,account));
             assertEquals(10000,db.queryForObject("SELECT SUM(amount) FROM holding WHERE account_id=?",Integer.class,account));
@@ -123,6 +129,11 @@ class WorkflowTest {
         assertEquals(1,ids.size());
         assertEquals("OPEN",db.queryForObject("SELECT kind FROM trade_order",String.class));
         request(trader,"orders/"+ids.get(0)+"/decision",Map.of("rejection","review"),200);
+        var rejected = request(advisor,"orders/"+ids.get(0)+"/rebalance-result",null,200);
+        assertEquals("现金", rejected.at("/rows/0/name").asText());
+        assertEquals(10000, rejected.at("/rows/0/actual").asInt());
+        assertEquals(10000, rejected.get("remaining").asInt());
+        assertEquals(0, rejected.get("executed").asInt());
         assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM settlement",Integer.class));
         var next=request(advisor,"plans",Map.of("scope","ACCOUNT","subject",102,"requestId",UUID.randomUUID()),200);
         request(trader,"orders/"+next.get(0)+"/decision",Map.of("scenario","FAIL"),200);

@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElAlert, ElButton, ElMessageBox } from 'element-plus'
+import { ElAlert, ElButton, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { api, session, type Workspace } from '../../api/trade'
 import {
   accountOrders,
   previewAccount,
+  previewCustomAccount,
+  confirmCustomAccount,
+  customAccountHistory,
+  type CustomAccountPreview,
+  type CustomAccountHistory,
   type AccountOrder,
   type AccountRebalancePreview,
 } from '../../api/account-rebalance'
@@ -13,7 +18,13 @@ import {
 const route = useRoute()
 const workspace = ref<Workspace>()
 const accountId = ref(0)
-const preview = ref<AccountRebalancePreview>()
+const standardPreview = ref<AccountRebalancePreview>()
+const customPreview = ref<CustomAccountPreview>()
+const mode = ref<'standard' | 'custom'>('standard')
+const inputs = ref<Record<string, string>>({})
+const customHistory = ref<CustomAccountHistory[]>([])
+const preview = computed(() => mode.value === 'custom' && customPreview.value
+  ? customPreview.value.preview : standardPreview.value)
 const orders = ref<AccountOrder[]>([])
 const busy = ref(false)
 const error = ref('')
@@ -32,7 +43,10 @@ const advisor = computed(() => session.value?.role === 'advisor')
 const portfolioName = computed(
   () => workspace.value?.portfolios.find(p => p.id === preview.value?.portfolioId)?.name ?? '—',
 )
+const needsCustomPreview = computed(() => mode.value === 'custom' && !customPreview.value)
+const canConfirm = computed(() => !!preview.value?.executable && !needsCustomPreview.value)
 const confirmLabel = computed(() => {
+  if (needsCustomPreview.value) return '请先预览自定义方案'
   const current = preview.value
   if (!current) return '暂不可制单'
   if (current.executable) return `确认生成交易单（${current.trades.length} 笔）`
@@ -70,18 +84,102 @@ const fundName = (code: string | null) =>
 const time = (text: string | null | undefined) =>
   text ? new Date(text).toLocaleString('zh-CN', { hour12: false }) : '—'
 
+// 百分比最多 8 位小数，对应后端 10 位比例精度。
+const percentInput = (weight: number) => Number((weight * 100).toFixed(8)).toString()
+const availableFunds = computed(() => (workspace.value?.funds ?? []).filter(f => !(f.code in inputs.value)))
+function units(text: string) {
+  if (!/^\d{1,3}(?:\.\d{1,8})?$/.test(text)) return NaN
+  const [whole, fraction = ''] = text.split('.')
+  return Number(whole + fraction.padEnd(8, '0'))
+}
+const totalUnits = computed(() => Object.values(inputs.value).reduce((sum, value) => sum + units(value), 0))
+const weightsValid = computed(() => totalUnits.value === 1e10 && Object.values(inputs.value).every(value => {
+  const weight = units(value)
+  return Number.isFinite(weight) && weight > 0 && weight <= 1e10
+}))
+const customWeights = computed(() => Object.fromEntries(Object.entries(inputs.value)
+  .map(([code, value]) => [code, (units(value) / 1e10).toFixed(10)])))
+
+function invalidateCustom() {
+  customPreview.value = undefined
+  requestId.value = ''
+}
+function resetWeights() {
+  const rows = standardPreview.value?.rows ?? []
+  inputs.value = Object.fromEntries(rows.filter(row => row.targetWeight > 0)
+    .map(row => [row.fundCode, percentInput(row.targetWeight)]))
+  invalidateCustom()
+}
+function switchMode(next: 'standard' | 'custom') {
+  if (mode.value === next || busy.value) return
+  mode.value = next
+  if (next === 'custom') resetWeights()
+  else {
+    invalidateCustom()
+    requestId.value = crypto.randomUUID()
+  }
+  error.value = ''
+}
+function addFund(code: string) {
+  if (availableFunds.value.some(f => f.code === code)) inputs.value[code] = ''
+}
+function removeFund(code: string) {
+  delete inputs.value[code]
+}
+const fundRestriction = (code: string) => {
+  const fund = workspace.value?.funds.find(f => f.code === code)
+  if (fund?.status === 'INACTIVE') return '已停用'
+  const labels = []
+  if (fund?.subscription_status && fund.subscription_status !== 'OPEN') labels.push('申购受限')
+  if (fund?.redemption_status && fund.redemption_status !== 'OPEN') labels.push('赎回受限')
+  return labels.join('、') || '正常'
+}
+function historyTarget(sourceId: string) {
+  return customHistory.value.find(item => item.planId === sourceId)?.weights
+}
+function historyTargetLabel(sourceId: string) {
+  const weights = historyTarget(sourceId)
+  return weights ? Object.entries(weights).map(([code, weight]) => fundName(code) + ' ' + percent(weight)).join('、') : ''
+}
+watch(inputs, () => { invalidateCustom(); error.value = '' }, { deep: true, flush: 'sync' })
+
+async function calculateCustom() {
+  if (!advisor.value || busy.value || !weightsValid.value || !accountId.value) return
+  stopPolling()
+  busy.value = true
+  error.value = ''
+  invalidateCustom()
+  try {
+    customPreview.value = await previewCustomAccount(accountId.value, customWeights.value)
+    requestId.value = crypto.randomUUID()
+    updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+    schedulePolling()
+  }
+}
+
 async function loadAccountData() {
   if (!accountId.value) {
-    preview.value = undefined
+    standardPreview.value = undefined
+    invalidateCustom()
+    customHistory.value = []
     orders.value = []
     requestId.value = ''
     updatedAt.value = ''
     return
   }
-  preview.value = await previewAccount(accountId.value)
-  const page = await accountOrders(accountId.value)
+  const account = accountId.value
+  const [standard, page, history] = await Promise.all([
+    previewAccount(account), accountOrders(account), customAccountHistory(account),
+  ])
+  standardPreview.value = standard
   orders.value = page.items
-  requestId.value = crypto.randomUUID()
+  customHistory.value = history
+  if (mode.value === 'custom') invalidateCustom()
+  else requestId.value = crypto.randomUUID()
   updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
 }
 
@@ -94,7 +192,7 @@ function stopPolling() {
 
 function schedulePolling() {
   stopPolling()
-  const pending = preview.value?.hasPendingOrder || orders.value.some(o => o.status === 'PENDING')
+  const pending = standardPreview.value?.hasPendingOrder || orders.value.some(o => o.status === 'PENDING')
   if (!session.value || !accountId.value || !pending) return
   pollTimer = setTimeout(() => {
     if (busy.value || !session.value) {
@@ -109,6 +207,8 @@ async function reload() {
   workspace.value = await api<Workspace>('workspace')
   if (!workspace.value.accounts.some(a => a.id === accountId.value)) {
     accountId.value = workspace.value.accounts[0]?.id ?? 0
+    mode.value = 'standard'
+    inputs.value = {}
     note.value = ''
   }
   await loadAccountData()
@@ -135,9 +235,12 @@ async function onAccountChange() {
   busy.value = true
   error.value = ''
   note.value = ''
-  preview.value = undefined
+  standardPreview.value = undefined
+  mode.value = 'standard'
+  inputs.value = {}
+  invalidateCustom()
+  customHistory.value = []
   orders.value = []
-  requestId.value = ''
   updatedAt.value = ''
   try {
     await loadAccountData()
@@ -151,23 +254,34 @@ async function onAccountChange() {
 
 async function confirmPlan() {
   const current = preview.value
-  if (!current || !current.executable || busy.value) return
+  if (!advisor.value || !current || !canConfirm.value || busy.value) return
+  const custom = mode.value === 'custom' ? customPreview.value : undefined
+  const weights = custom ? { ...customWeights.value } : undefined
+  const key = requestId.value || crypto.randomUUID()
+  stopPolling()
+  busy.value = true
   const ok = await ElMessageBox.confirm(
     `将为账户「${current.accountName}」生成 ${current.trades.length} 笔交易指令（${kindLabel[current.kind] ?? current.kind}）。` +
+      (custom ? '自定义目标仅适用于本次账户调仓。' : '') +
       '实际持仓在交割完成后更新，确认制单不会直接修改持仓。',
     '确认单户调仓',
     { confirmButtonText: '确认制单', cancelButtonText: '取消' },
   ).catch(() => false)
-  if (!ok) return
-  busy.value = true
+  if (!ok) {
+    busy.value = false
+    schedulePolling()
+    return
+  }
   error.value = ''
   note.value = ''
   try {
-    const ids = await api<number[]>('plans', {
-      scope: 'ACCOUNT',
-      subject: current.accountId,
-      requestId: requestId.value || crypto.randomUUID(),
-    })
+    const ids = custom && weights
+      ? await confirmCustomAccount(current.accountId, weights, custom.previewHash, key)
+      : await api<number[]>('plans', {
+          scope: 'ACCOUNT',
+          subject: current.accountId,
+          requestId: key,
+        })
     note.value = '已生成交易单 #' + ids.join('、#')
     await reload()
   } catch (e) {
@@ -193,7 +307,7 @@ onBeforeUnmount(stopPolling)
       <ElAlert v-if="error" :title="error" type="error" @close="error = ''" />
       <ElAlert v-if="note" :title="note" type="success" @close="note = ''" />
       <ElAlert
-        v-if="preview?.hasPendingOrder"
+        v-if="standardPreview?.hasPendingOrder"
         type="info"
         :closable="false"
         :title="`存在待处理交易单，页面将每 5 秒自动刷新状态（当前 ${pendingCount} 笔）。`"
@@ -212,13 +326,56 @@ onBeforeUnmount(stopPolling)
         <ElButton
           v-if="advisor"
           type="primary"
-          :disabled="busy || !preview?.executable"
+          :disabled="busy || !canConfirm"
           @click="confirmPlan"
         >
           {{ confirmLabel }}
         </ElButton>
         <span v-else class="muted">仅投顾可确认单户调仓</span>
       </div>
+
+      <section v-if="advisor && standardPreview" class="target-editor">
+        <div class="mode-tools">
+          <span class="muted">本次调仓目标</span>
+          <ElButton :type="mode === 'standard' ? 'primary' : 'default'" :disabled="busy" @click="switchMode('standard')">
+            恢复标准组合
+          </ElButton>
+          <ElButton :type="mode === 'custom' ? 'primary' : 'default'" :disabled="busy" @click="switchMode('custom')">
+            自定义账户调仓
+          </ElButton>
+        </div>
+        <template v-if="mode === 'custom'">
+          <p class="muted">本次目标配置独立保存，交割成功后仅更新此账户的实际持仓。</p>
+          <div class="mode-tools">
+            <ElSelect :key="availableFunds.length" :model-value="''" filterable placeholder="从基金池选择"
+              aria-label="添加目标基金" :disabled="busy || !availableFunds.length" @change="addFund">
+              <ElOption v-for="fund in availableFunds" :key="fund.code" :value="fund.code"
+                :label="fund.code + ' · ' + fund.name + ' · ' + fundRestriction(fund.code)"/>
+            </ElSelect>
+            <ElButton :disabled="busy" @click="resetWeights">恢复标准权重</ElButton>
+          </div>
+          <div class="scroll">
+            <table aria-label="自定义目标配置">
+              <thead><tr><th>基金代码</th><th>基金名称</th><th>交易状态</th><th>目标权重（%）</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="(_, code) in inputs" :key="code">
+                  <td>{{ code }}</td>
+                  <td>{{ fundName(code) }}</td>
+                  <td>{{ fundRestriction(code) }}</td>
+                  <td><input v-model="inputs[code]" :aria-label="code + ' 目标权重（%）'" inputmode="decimal"
+                    placeholder="输入百分比" :disabled="busy" type="text" class="weight-input"/></td>
+                  <td><ElButton type="danger" link :disabled="busy" @click="removeFund(code)">移除</ElButton></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mode-tools">
+            <strong :class="{ sell: !weightsValid }">权重合计 {{ Number.isFinite(totalUnits) ? totalUnits / 1e8 + '%' : '—' }}</strong>
+            <span class="muted" v-if="!weightsValid">每项权重须大于 0，合计 100%（最多 8 位小数）。</span>
+            <ElButton type="primary" :disabled="busy || !weightsValid" @click="calculateCustom">预览自定义方案</ElButton>
+          </div>
+        </template>
+      </section>
 
       <template v-if="preview">
         <div class="metrics">
@@ -227,20 +384,20 @@ onBeforeUnmount(stopPolling)
           <div>现金占比<strong>{{ percent(preview.cashWeight) }}</strong></div>
           <div>调仓类型<strong>{{ kindLabel[preview.kind] ?? preview.kind }}</strong></div>
           <div>校验结果
-            <strong>{{ preview.executable ? '可制单' : preview.hasPendingOrder ? '有待处理单' : '不可制单' }}</strong>
+            <strong>{{ needsCustomPreview ? '请先预览' : preview.executable ? '可制单' : preview.hasPendingOrder ? '有待处理单' : '不可制单' }}</strong>
           </div>
         </div>
         <p class="muted">
           标准组合匹配：{{ preview.matches ? '持仓集合一致' : '持仓集合不一致（单户调仓不要求一致）' }}；
-          预计调仓后现金：¥ {{ money(preview.targetCash) }}
+          {{ needsCustomPreview ? '标准配置预计现金' : '预计调仓后现金' }}：¥ {{ money(preview.targetCash) }}
         </p>
-        <ElAlert v-if="preview.issues.length" type="warning" :closable="false" title="调仓校验未通过">
+        <ElAlert v-if="preview.issues.length" type="warning" :closable="false" :title="needsCustomPreview ? '标准配置参考校验' : '调仓校验未通过'">
           <ul class="issues">
             <li v-for="(issue, index) in preview.issues" :key="index">{{ issue }}</li>
           </ul>
         </ElAlert>
 
-        <h2>持仓与目标配置对比</h2>
+        <h2>{{ mode === 'custom' ? (customPreview ? '持仓与自定义目标对比' : '标准配置参考（自定义方案尚未预览）') : '持仓与目标配置对比' }}</h2>
         <div class="scroll">
           <table aria-label="持仓与目标配置对比">
             <thead>
@@ -278,7 +435,7 @@ onBeforeUnmount(stopPolling)
           </table>
         </div>
 
-        <h2>交易指令预览</h2>
+        <h2>{{ needsCustomPreview ? '标准组合参考指令' : '交易指令预览' }}</h2>
         <div v-if="preview.trades.length" class="scroll">
           <table aria-label="交易指令预览">
             <thead>
@@ -310,11 +467,13 @@ onBeforeUnmount(stopPolling)
               <tr>
                 <th>交易单号</th>
                 <th>类型</th>
+                <th>调仓目标</th>
                 <th>状态</th>
                 <th>指令金额（元）</th>
                 <th>创建人</th>
                 <th>创建时间</th>
                 <th>驳回原因</th>
+                <th>调仓结果</th>
               </tr>
             </thead>
             <tbody>
@@ -324,6 +483,13 @@ onBeforeUnmount(stopPolling)
                 </td>
                 <td>{{ kindLabel[order.kind] ?? order.kind }}</td>
                 <td>
+                  <template v-if="historyTarget(order.sourceId)">
+                    <strong>自定义</strong>
+                    <div class="muted">{{ historyTargetLabel(order.sourceId) }}</div>
+                  </template>
+                  <span v-else>标准配置</span>
+                </td>
+                <td>
                   <span class="tag" :class="'status-' + order.status.toLowerCase()">
                     {{ orderStatusLabel[order.status] ?? order.status }}
                   </span>
@@ -332,6 +498,7 @@ onBeforeUnmount(stopPolling)
                 <td>{{ order.createdBy }}</td>
                 <td>{{ time(order.createdAt) }}</td>
                 <td>{{ order.rejection || '—' }}</td>
+                <td><router-link :to="'/trade-order/' + order.id + '#rebalance-result'">查看结果</router-link></td>
               </tr>
             </tbody>
           </table>
@@ -346,6 +513,12 @@ onBeforeUnmount(stopPolling)
   </div>
 </template>
 <style scoped>
+.target-editor { border: 1px solid var(--line); padding: 14px; margin: 12px 0; background: #fff }
+.mode-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
+.mode-tools :deep(.el-button + .el-button) { margin-left: 0 }
+.mode-tools :deep(.el-select) { width: min(100%, 300px) }
+.weight-input { width: 120px; max-width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 4px }
+
 .account-rebalance .bar { flex-wrap: wrap; row-gap: 4px }
 .alerts { display: grid; gap: 8px; margin-bottom: 12px }
 .alerts:empty { display: none }

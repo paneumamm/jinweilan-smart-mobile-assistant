@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jinweilan.trade.modules.account.Accounts;
 import com.jinweilan.trade.modules.order.Leg;
 import com.jinweilan.trade.modules.order.Orders;
+import com.jinweilan.trade.modules.order.RebalanceSnapshots;
 import com.jinweilan.trade.modules.portfolio.Portfolios;
 import com.jinweilan.trade.modules.portfolio_rebalance.ManualPlanController.*;
 import java.math.BigDecimal;
@@ -28,9 +29,11 @@ public class ManualPlans {
     private final Orders orders;
     private final JdbcTemplate db;
     private final ObjectMapper json;
+    private final RebalanceSnapshots snapshots;
 
     public ManualPlans(Accounts accounts, Portfolios portfolios, Orders orders,
-                       JdbcTemplate db, ObjectMapper json) {
+                       JdbcTemplate db, ObjectMapper json, RebalanceSnapshots snapshots) {
+        this.snapshots = snapshots;
         this.accounts = accounts;
         this.portfolios = portfolios;
         this.orders = orders;
@@ -127,7 +130,9 @@ public class ManualPlans {
                 """, plan, preview.previewHash(), original, target);
         List<Long> result = new ArrayList<>();
         for (Row row : candidates) {
-            result.add(orders.create(row.account(), plan, "REBALANCE", row.trades(), actor));
+            long order = orders.create(row.account(), plan, "REBALANCE", row.trades(), actor);
+            snapshots.save(order, new Allocation(row.account(), row.cash(), row.before(), draft.weights()));
+            result.add(order);
         }
         portfolios.replaceWeights(draft.portfolio(), draft.weights());
         return result;

@@ -68,3 +68,26 @@ export const previewAccount = (account: number) =>
 
 export const accountOrders = (account: number) =>
   api<PageResult<AccountOrder>>('orders?accountId=' + account + '&page=1&size=100')
+
+export type CustomWeights = Record<string, string>
+
+export interface CustomAccountPreview {
+  preview: AccountRebalancePreview
+  previewHash: string
+}
+
+export interface CustomAccountHistory {
+  planId: string
+  weights: Record<string, number>
+}
+
+export const previewCustomAccount = (account: number, weights: CustomWeights) =>
+  api<CustomAccountPreview>('account-rebalances/' + account + '/custom-preview', { weights })
+
+export const confirmCustomAccount = (account: number, weights: CustomWeights, previewHash: string, requestId: string) =>
+  api<number[]>('account-rebalances/' + account + '/custom-plans', {
+    draft: { weights }, previewHash, requestId,
+  })
+
+export const customAccountHistory = (account: number) =>
+  api<CustomAccountHistory[]>('account-rebalances/' + account + '/custom-plans')

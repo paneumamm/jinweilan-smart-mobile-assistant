@@ -347,3 +347,32 @@ B/C 制单调用 `createPlanOrders`、PR #4账户→订单锁序均保持；D共
 > 修改者签名：Pan　|　修改时间：2026-12-23 18:32:25 +08:00
 
 > 修改者签名：Pan　|　修改时间：2026-12-23 19:39:48 +08:00
+
+
+## 自定义账户调仓接口（2026-12-24）
+
+|方法与路径|请求 / data 响应|权限|
+|---|---|---|
+|POST /api/account-rebalances/{account}/custom-preview|{"weights":{"F02":"0.5","F06":"0.5"}} / {preview,previewHash}|advisor|
+|POST /api/account-rebalances/{account}/custom-plans|{draft:{weights},requestId,previewHash} / 订单 ID 数组|advisor|
+|GET /api/account-rebalances/{account}/custom-plans|无请求体 / [{planId,weights}]，最新 100 条|advisor、trader|
+
+标准预览及 POST /api/plans 保持原路径。权重以比例传输，正值、最多 10 位小数、合计 1；基金或持仓变更导致预览指纹变化时拒绝确认（409）；请求编号同内容重放返回原订单，跨模式/异内容冲突。字段、角色、限制依据现有交易模型。
+
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-24 12:11:40 +08:00
+
+### 调仓结果查询
+
+投顾和交易员通过 `GET /api/orders/{id}/rebalance-result` 查询。传入原单或任一关联差错单，均返回原单的结果。未登录返回 401，订单不存在返回 404。
+
+- `rootOrderId`、`accountId`、`status` 对应原单。 `planned` 为原单申请总额，`executed` 为原单及重发的成功交割总额。
+- `rows` 按基金展示 `before`、`target`、`actual` 和 `difference`，差额为实际减目标。现金使用空代码。权重 `targetWeight`、`actualWeight` 以 1 表示 100%。`categories` 按基金类别汇总。 `remaining` 为各项缺口合计。
+- `attempts` 保留每笔的订单、明细、交割、金额、状态及原因。 `parentSettlementId` 指向上次失败交割，`nextOrderId` 指向重发单。
+- 缺少快照时 `hasSnapshot=false`，`remaining=null`，两组对比为空，仍返回执行记录。
+
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-26 00:23:27 +08:00
+
+### 教学数据重置
+
+`GET /api/workspace` 返回 `demoResetAvailable`，仅在 dev 且非 prod 时为 true。投顾通过 `POST /api/demo/reset` 提交 `{"confirmation":"RESET_DEMO","latestOrderId":11}`，编号取工作台最新交易单 ID，空列表取 0。确认缺失返回 400，新单出现返回 409。匿名访问返回 401，交易员或非教学环境返回 403。成功后重新读取工作台。
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-26 15:57:24 +08:00

@@ -62,6 +62,14 @@ class Phase6FullChainIntegrationTest {
         assertEquals(0, count("settlement"));
         assertEquals(2, count("operation_log"));
         assertEquals("PENDING", status(id104));
+        String resultPath = "/api/orders/" + id104 + "/rebalance-result";
+        request(null, get(resultPath), null, 401);
+        JsonNode pending = data(request(advisor, get(resultPath), null, 200));
+        assertTrue(pending.get("hasSnapshot").asBoolean());
+        assertAmount("4500", pending.get("remaining").decimalValue());
+        assertAmount("1000", pending.at("/rows/0/before").decimalValue());
+        assertAmount("4500", pending.at("/rows/0/target").decimalValue());
+        assertEquals(2, count("rebalance_order_snapshot"));
 
         // 101 整单驳回：仅本账户，原因 trim，无网关/交割/资产变化。
         JsonNode rejected = data(request(trader, post("/api/orders/" + id101 + "/decision"), Map.of("rejection", "  风险不匹配，驳回  "), 200));
@@ -74,6 +82,13 @@ class Phase6FullChainIntegrationTest {
         assertEquals("PARTIAL", data(request(trader, post("/api/orders/" + id104 + "/decision"),
                 Map.of("scenario", "PARTIAL"), 200)).asText());
         assertEquals("PARTIAL", status(id104));
+        JsonNode partial = data(request(trader, get(resultPath), null, 200));
+        assertAmount("3500", partial.get("executed").decimalValue());
+        assertAmount("1000", partial.get("remaining").decimalValue());
+        assertAmount("1000", partial.at("/rows/1/difference").decimalValue());
+        assertAmount("-1000", partial.at("/rows/2/difference").decimalValue());
+        assertEquals("FAIL", partial.at("/attempts/1/status").asText());
+        assertFalse(partial.at("/attempts/1/reason").asText().isBlank());
         assertEquals(List.of("SUCCESS", "FAIL"), db.queryForList(
                 "SELECT item_status FROM trade_item WHERE order_id=? ORDER BY id", String.class, id104));
         assertNull(db.queryForObject("SELECT rejection FROM trade_order WHERE id=?", String.class, id104));
@@ -135,6 +150,24 @@ class Phase6FullChainIntegrationTest {
         assertEquals("SUCCESS", data(request(trader, post("/api/orders/" + correctionOrder + "/decision"),
                 Map.of("scenario", "SUCCESS"), 200)).asText());
         assertEquals("SUCCESS", status(correctionOrder));
+        JsonNode result = data(request(advisor, get(resultPath), null, 200));
+        assertEquals(result, data(request(trader, get("/api/orders/" + correctionOrder + "/rebalance-result"), null, 200)));
+        assertEquals(id104, result.get("rootOrderId").asLong());
+        assertEquals("PARTIAL", result.get("status").asText());
+        assertAmount("4500", result.get("executed").decimalValue());
+        assertAmount("1000", result.get("remaining").decimalValue());
+        assertEquals(3, result.get("attempts").size());
+        assertEquals(correctionOrder, result.at("/attempts/1/nextOrderId").asLong());
+        assertEquals(failedSettlement, result.at("/attempts/2/parentSettlementId").asLong());
+        assertEquals("F06", result.at("/rows/3/code").asText());
+        assertAmount("1000", result.at("/rows/3/difference").decimalValue());
+        assertAmount("-1000", result.at("/rows/2/difference").decimalValue());
+        for (JsonNode category : result.get("categories")) {
+            assertAmount("0", category.get("difference").decimalValue());
+            if ("混合".equals(category.get("name").asText())) {
+                assertAmount("0.2", category.get("actualWeight").decimalValue());
+            }
+        }
         assertAmount("4500.00", holding(104, "F01"));
         assertAmount("3500.00", holding(104, "F02"));
         assertAmount("1000.00", holding(104, "F05"));
@@ -200,6 +233,7 @@ class Phase6FullChainIntegrationTest {
                 Map.of("scope", "PORTFOLIO", "subject", 1, "requestId", UUID.randomUUID()), 200)).get(0).asLong();
         assertEquals(2, count("trade_order"));
         // 投顾不可下单；交易员不可投顾写入口；未认证不可写。
+        request(advisor, post("/api/demo/reset"), Map.of("confirmation", "RESET_DEMO", "latestOrderId", orderId), 403);
         request(advisor, post("/api/orders/" + orderId + "/decision"), Map.of("scenario", "SUCCESS"), 403)
                 .andExpect(jsonPath("$.code").value(40300));
         request(null, post("/api/corrections"), Map.of("settlement", 1, "target", "F06"), 401)

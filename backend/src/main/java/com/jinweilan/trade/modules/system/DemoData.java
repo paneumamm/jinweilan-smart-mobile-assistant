@@ -9,6 +9,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import static com.jinweilan.trade.common.Conflict.require;
 
 @Component
 @Profile("dev & !prod")
@@ -29,6 +30,17 @@ public class DemoData implements ApplicationRunner {
         }
         // 已在运行的教学库也要获得 Phase 2 基金字段和新增的暂停/停用状态样例；upsert 可重复执行。
         new ResourceDatabasePopulator(new ClassPathResource("fund-catalog.sql")).execute(db.getDataSource());
+    }
+
+    @Transactional
+    public void reset(long latestOrderId) {
+        // 与制单、交割共用账户锁顺序。确认后若出现新单，要求重新核对工作台。
+        db.queryForList("SELECT id FROM wealth_account ORDER BY id FOR UPDATE", Integer.class);
+        long current = db.queryForObject("SELECT COALESCE(MAX(id), 0) FROM trade_order", Long.class);
+        require(current == latestOrderId, "交易单已变化，请刷新工作台后重新确认");
+        // 使用事务内的 DELETE，保留自增编号，防止旧链接指向新单。
+        new ResourceDatabasePopulator(new ClassPathResource("reset-demo.sql"),
+                new ClassPathResource("demo.sql")).execute(db.getDataSource());
     }
 
     private void create(String name, String password) {

@@ -5,6 +5,7 @@ import { ElAlert, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { session } from '../../api/trade'
 import TradeOrderDecision from '../../components/TradeOrderDecision.vue'
+import RebalanceResultPanel from '../../components/RebalanceResultPanel.vue'
 import {
   directionLabels, fetchOrderDetail, fetchOrderLogs, sourceLabels, statusLabels,
   type TradeOrderDetailVO, type TradeOrderLogVO,
@@ -169,6 +170,8 @@ watch(() => route.params.id, raw => {
         <b>该单已进入终态“{{ label(statusLabels, order.status) }}”，不能再次下单或驳回。</b>
         <span v-if="order.status === 'FAIL' || order.status === 'PARTIAL'">失败或部分成功后的替换请由投顾通过差错处理入口按交割记录重新提交。</span>
       </div>
+
+      <RebalanceResultPanel :order-id="order.id" :status="order.status"/>
 
       <h3>基础信息</h3>
       <div class="facts">

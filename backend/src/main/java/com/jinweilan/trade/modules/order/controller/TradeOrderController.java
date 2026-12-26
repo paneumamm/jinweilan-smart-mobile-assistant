@@ -2,6 +2,7 @@ package com.jinweilan.trade.modules.order.controller;
 
 import com.jinweilan.trade.common.response.ApiResponse;
 import com.jinweilan.trade.common.response.PageResult;
+import com.jinweilan.trade.modules.order.RebalanceResults;
 import com.jinweilan.trade.modules.order.dto.CreateTradeOrderRequest;
 import com.jinweilan.trade.modules.order.dto.TradeOrderQueryRequest;
 import com.jinweilan.trade.modules.order.enums.OrderSourceType;
@@ -33,8 +34,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class TradeOrderController {
     private final TradeOrderCommandService commandService;
     private final TradeOrderQueryService queryService;
+    private final RebalanceResults results;
 
-    public TradeOrderController(TradeOrderCommandService commandService, TradeOrderQueryService queryService) {
+    public TradeOrderController(TradeOrderCommandService commandService, TradeOrderQueryService queryService,
+                                RebalanceResults results) {
+        this.results = results;
         this.commandService = commandService;
         this.queryService = queryService;
     }
@@ -57,6 +61,11 @@ public class TradeOrderController {
     @GetMapping("/{id}")
     public ApiResponse<TradeOrderDetailVO> detail(@PathVariable long id) {
         return ApiResponse.ok(queryService.getOrderById(id));
+    }
+
+    @GetMapping("/{id}/rebalance-result")
+    public ApiResponse<RebalanceResults.Result> result(@PathVariable long id) {
+        return ApiResponse.ok(results.get(id));
     }
 
     /** 订单详情操作历史：投顾/交易员只读，服务端按订单分页，不读取全量工作台日志。 */

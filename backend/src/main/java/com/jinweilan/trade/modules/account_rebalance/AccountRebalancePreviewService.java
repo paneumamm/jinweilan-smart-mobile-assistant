@@ -58,6 +58,19 @@ public class AccountRebalancePreviewService {
     public AccountRebalancePreview preview(int accountId) {
         Account account = queries.account(accountId);
         Allocation snapshot = queries.snapshot(accountId);
+        return calculate(account, snapshot, snapshot.matches());
+    }
+
+    @Transactional(readOnly = true)
+    public AccountRebalancePreview previewCustom(int accountId, Map<String, BigDecimal> weights) {
+        Account account = queries.account(accountId);
+        Allocation original = queries.snapshot(accountId);
+        Allocation target = new Allocation(accountId, original.cash(), original.holdings(), weights);
+        return calculate(account, target, original.matches());
+    }
+
+    private AccountRebalancePreview calculate(Account account, Allocation snapshot, boolean matchesStandard) {
+        int accountId = account.id();
         Set<String> issues = new LinkedHashSet<>();
 
         Map<String, BigDecimal> holdings = new TreeMap<>(snapshot.holdings());
@@ -187,7 +200,7 @@ public class AccountRebalancePreviewService {
         boolean executable = issues.isEmpty() && !legs.isEmpty() && !pending;
         return new AccountRebalancePreview(account.id(), account.name(), account.portfolioId(),
                 money(snapshot.cash()), weight(snapshot.cash(), totalAssets), money(targetCash),
-                money(totalAssets), snapshot.matches(), kind, List.copyOf(rows), List.copyOf(trades),
+                money(totalAssets), matchesStandard, kind, List.copyOf(rows), List.copyOf(trades),
                 pending, executable, List.copyOf(issues));
     }
 

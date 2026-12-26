@@ -52,12 +52,17 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.GET, "/api/workspace","/api/settlements","/api/settlements/**","/api/corrections","/api/corrections/**").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.POST, "/api/plans","/api/corrections",
                             "/api/portfolio-plans/preview", "/api/portfolio-plans").hasAuthority("SCOPE_advisor");
-                    auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*", "/api/orders/*/logs").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
-                    auth.requestMatchers(HttpMethod.GET, "/api/account-rebalances/*/preview").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*", "/api/orders/*/logs",
+                            "/api/orders/*/rebalance-result").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.GET, "/api/account-rebalances/*/preview",
+                            "/api/account-rebalances/*/custom-plans").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
+                    auth.requestMatchers(HttpMethod.POST, "/api/account-rebalances/*/custom-preview",
+                            "/api/account-rebalances/*/custom-plans").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders").hasAuthority("SCOPE_advisor");
                     auth.requestMatchers(HttpMethod.POST, "/api/orders/*/decision").hasAuthority("SCOPE_trader");
                     auth.requestMatchers("/api/health").permitAll();
                     if (env.acceptsProfiles(org.springframework.core.env.Profiles.of("dev & !prod"))) {
+                        auth.requestMatchers(HttpMethod.POST, "/api/demo/reset").hasAuthority("SCOPE_advisor");
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
                     auth.anyRequest().denyAll();

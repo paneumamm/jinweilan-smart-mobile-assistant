@@ -26,6 +26,7 @@ export interface Item {
   settlement_id:number|null; outcome:string; reason:string; executed:number; settled_at:string; new_order_id:number|null
 }
 export interface Workspace {
+  demoResetAvailable: boolean
   accounts:Account[]
   funds:{code:string; name:string; category:string; risk_level?:string; status?:string; subscription_status?:string; redemption_status?:string}[]
   portfolios:{id:number; name:string}[]

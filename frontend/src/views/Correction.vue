@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   ElAlert, ElButton, ElDescriptions, ElDescriptionsItem, ElDialog, ElInput,
   ElOption, ElPagination, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
@@ -9,15 +10,16 @@ import {
   getCorrection, listAlternatives, listCorrections, listFailedSettlements,
   resendCorrection, type AlternativeFund, type CorrectionRow,
 } from '../api/correction'
-import type { SettlementRow } from '../api/settlement'
+import { getSettlement, type SettlementRow } from '../api/settlement'
 
 const advisor = computed(() => session.value?.role === 'advisor')
+const route = useRoute()
 const accounts = ref<{ id: number; name: string }[]>([])
 const tab = ref('failed')
 const error = ref('')
 const note = ref('')
 
-const fAccount = ref<number | undefined>(undefined)
+const fAccount = ref<number | undefined>(Number(route.query.account) || undefined)
 const fCategory = ref('')
 const fState = ref('UNRETRIED')
 const fPage = ref(1)
@@ -124,6 +126,21 @@ function resetHistory() {
   searchHistory()
 }
 
+async function openRequestedPlan() {
+  const id = Number(route.query.settlement)
+  if (!advisor.value || !Number.isSafeInteger(id) || id <= 0) return
+  try {
+    const row = await getSettlement(id)
+    if (row.outcome === 'FAIL' && row.accountId === fAccount.value && !row.newOrderId) {
+      await openPlan(row)
+    } else {
+      note.value = '该交割单已处理或不属于当前账户，请刷新调仓结果。'
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
 async function openPlan(row: SettlementRow) {
   if (row.newOrderId) return
   error.value = ''
@@ -199,6 +216,7 @@ watch(() => session.value?.token, (token) => {
     void loadAccounts()
     void loadFailed()
     void loadHistory()
+    void openRequestedPlan()
   } else {
     failed.value = []
     history.value = []
@@ -219,6 +237,9 @@ watch(() => session.value?.token, (token) => {
     <p class="page-description">{{ $route.meta.desc }}</p>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <ElAlert v-if="note" :title="note" type="success" @close="note=''"/>
+    <RouterLink v-if="route.query.order" :to="'/trade-order/' + route.query.order + '#rebalance-result'">
+      返回调仓结果
+    </RouterLink>
     <section v-if="!session">请先登录后查看差错处理信息。<RouterLink to="/login">前往登录 →</RouterLink></section>
     <template v-else>
       <ElTabs v-model="tab">

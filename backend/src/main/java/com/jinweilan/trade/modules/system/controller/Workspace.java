@@ -2,6 +2,8 @@ package com.jinweilan.trade.modules.system.controller;
 
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import com.jinweilan.trade.common.response.ApiResponse;
@@ -11,12 +13,18 @@ import com.jinweilan.trade.modules.portfolio.Portfolios;
 public class Workspace {
     private final JdbcTemplate db;
     private final Portfolios portfolios;
-    public Workspace(JdbcTemplate db,Portfolios portfolios) { this.db=db; this.portfolios=portfolios; }
+    private final boolean demoResetAvailable;
+    public Workspace(JdbcTemplate db, Portfolios portfolios, Environment env) {
+        this.db = db;
+        this.portfolios = portfolios;
+        this.demoResetAvailable = env.acceptsProfiles(Profiles.of("dev & !prod"));
+    }
 
     @GetMapping("/api/workspace")
     @Transactional(readOnly=true)
     public ApiResponse<Map<String,Object>> load() {
         var data=new LinkedHashMap<String,Object>();
+        data.put("demoResetAvailable", demoResetAvailable);
         data.put("funds",db.queryForList("SELECT * FROM fund ORDER BY code"));
         data.put("portfolios",db.queryForList("SELECT * FROM portfolio ORDER BY id"));
         var accounts=db.queryForList("SELECT id,name,portfolio_id FROM wealth_account ORDER BY id");

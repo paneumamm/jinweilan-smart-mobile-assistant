@@ -110,6 +110,47 @@ export async function fetchOrderDetail(id: number) {
   return api<TradeOrderDetailVO>('orders/' + id)
 }
 
+export interface ResultRow {
+  code: string
+  name: string
+  category: string
+  before: number
+  target: number
+  targetWeight: number
+  actual: number
+  actualWeight: number
+  difference: number
+}
+
+export interface RebalanceResult {
+  rootOrderId: number
+  accountId: number
+  status: OrderStatus
+  planned: number
+  executed: number
+  remaining: number | null
+  hasSnapshot: boolean
+  rows: ResultRow[]
+  categories: ResultRow[]
+  attempts: {
+    orderId: number
+    itemId: number
+    settlementId: number | null
+    parentSettlementId: number | null
+    source: string | null
+    target: string
+    requested: number
+    executed: number
+    status: OrderItemStatus
+    reason: string | null
+    nextOrderId: number | null
+  }[]
+}
+
+export function fetchRebalanceResult(id: number) {
+  return api<RebalanceResult>('orders/' + id + '/rebalance-result')
+}
+
 export async function fetchOrderLogs(id: number, page: number, size: number) {
   return api<PageResult<TradeOrderLogVO>>('orders/' + id + '/logs?page=' + page + '&size=' + size)
 }
