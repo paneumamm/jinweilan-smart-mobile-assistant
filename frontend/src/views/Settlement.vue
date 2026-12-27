@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMobile } from '../useMobile'
 import { ref, watch } from 'vue'
 import {
   ElAlert, ElButton, ElDescriptions, ElDescriptionsItem, ElDialog, ElInput,
@@ -7,6 +8,7 @@ import {
 import { api, session } from '../api/trade'
 import { getSettlement, listSettlements, type SettlementRow } from '../api/settlement'
 
+const mobile = useMobile()
 const accounts = ref<{ id: number; name: string }[]>([])
 const account = ref<number | undefined>(undefined)
 const outcome = ref('')
@@ -151,21 +153,38 @@ watch(() => session.value?.token, (token) => {
           <ElButton @click="reset">重置</ElButton></div>
       </div>
 
-      <ElTable :data="rows" stripe :empty-text="loading ? '正在加载交割结果…' : '暂无交割结果'">
+      <ul v-if="mobile" class="records">
+        <li v-for="row in rows" :key="row.settlementId">
+          <div class="record-head">
+            <strong>{{ row.accountId }} · {{ row.accountName }}</strong>
+            <ElTag :type="row.outcome === 'SUCCESS' ? 'success' : 'danger'">{{ label[row.outcome] || row.outcome }}</ElTag>
+          </div>
+          <p class="muted">交割 #{{ row.settlementId }} · {{ label[row.orderKind] || row.orderKind }} · {{ time(row.settledAt) }}</p>
+          <p>{{ fundName(row.sourceName, row.sourceCode) }} → {{ fundName(row.targetName, row.targetCode) }}</p>
+          <p>指令 {{ money(row.amount) }} · 成交 <b>{{ money(row.executed) }}</b> 元</p>
+          <RouterLink v-if="row.newOrderId" :to="'/trade-order/' + row.newOrderId">重发 #{{ row.newOrderId }} · {{ statusLabel(row.retryStatus) }}</RouterLink>
+          <div class="record-actions">
+            <RouterLink :to="'/trade-order/' + row.orderId">交易单 #{{ row.orderId }}</RouterLink>
+            <ElButton link type="primary" @click="showDetail(row.settlementId)">查看详情</ElButton>
+          </div>
+        </li>
+        <li v-if="!rows.length" class="empty">{{ loading ? '正在加载交割结果…' : '暂无交割结果' }}</li>
+      </ul>
+      <ElTable v-else :data="rows" stripe :empty-text="loading ? '正在加载交割结果…' : '暂无交割结果'">
         <ElTableColumn prop="settlementId" label="交割单" width="80"/>
-        <ElTableColumn label="时间" width="160">
+        <ElTableColumn label="时间" width="162">
           <template #default="{ row }">{{ time(row.settledAt) }}</template>
         </ElTableColumn>
-        <ElTableColumn label="账户" min-width="120">
+        <ElTableColumn label="账户" min-width="140">
           <template #default="{ row }">{{ row.accountId }} · {{ row.accountName }}</template>
         </ElTableColumn>
-        <ElTableColumn label="交易单" width="90">
+        <ElTableColumn label="交易单" width="78">
           <template #default="{ row }"><RouterLink :to="'/trade-order/' + row.orderId">#{{ row.orderId }}</RouterLink></template>
         </ElTableColumn>
         <ElTableColumn label="类型" width="90">
           <template #default="{ row }">{{ label[row.orderKind] || row.orderKind }}</template>
         </ElTableColumn>
-        <ElTableColumn label="来源 → 目标" min-width="180">
+        <ElTableColumn label="来源 → 目标" min-width="165">
           <template #default="{ row }">
             {{ fundName(row.sourceName, row.sourceCode) }} → {{ fundName(row.targetName, row.targetCode) }}
           </template>
@@ -176,20 +195,20 @@ watch(() => session.value?.token, (token) => {
         <ElTableColumn label="成交金额" width="110">
           <template #default="{ row }">{{ money(row.executed) }}</template>
         </ElTableColumn>
-        <ElTableColumn label="结果" width="80">
+        <ElTableColumn label="结果" width="72">
           <template #default="{ row }">
             <ElTag :type="row.outcome === 'SUCCESS' ? 'success' : 'danger'">
               {{ label[row.outcome] || row.outcome }}
             </ElTag>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="重发" width="120">
+        <ElTableColumn label="重发" width="104">
           <template #default="{ row }">
-            <RouterLink v-if="row.newOrderId" :to="'/trade-order/' + row.newOrderId">#{{ row.newOrderId }} · {{ label[row.retryStatus] || row.retryStatus }}</RouterLink>
+            <RouterLink v-if="row.newOrderId" :to="'/trade-order/' + row.newOrderId">#{{ row.newOrderId }} · {{ statusLabel(row.retryStatus) }}</RouterLink>
             <span v-else>—</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="操作" width="80">
+        <ElTableColumn fixed="right" label="操作" width="66">
           <template #default="{ row }">
             <ElButton link type="primary" @click="showDetail(row.settlementId)">详情</ElButton>
           </template>
@@ -198,12 +217,12 @@ watch(() => session.value?.token, (token) => {
 
       <div class="pager">
         <ElPagination :current-page="page" :page-size="size" :page-sizes="[10, 20, 50, 100]" :total="total"
-                      layout="total, sizes, prev, pager, next" @current-change="changePage"
+                      :pager-count="mobile ? 3 : 7" layout="total, sizes, prev, pager, next" @current-change="changePage"
                       @size-change="changeSize"/>
       </div>
 
       <ElDialog v-model="detailVisible" title="交割单详情" width="720px">
-        <ElDescriptions v-if="detail" :column="2" border>
+        <ElDescriptions v-if="detail" :column="mobile ? 1 : 2" border>
           <ElDescriptionsItem label="交割单号">#{{ detail.settlementId }}</ElDescriptionsItem>
           <ElDescriptionsItem label="执行编号">{{ detail.executionId }}</ElDescriptionsItem>
           <ElDescriptionsItem label="交割结果">{{ label[detail.outcome] || detail.outcome }}</ElDescriptionsItem>
@@ -216,7 +235,7 @@ watch(() => session.value?.token, (token) => {
           <ElDescriptionsItem label="指令金额">{{ money(detail.amount) }} 元</ElDescriptionsItem>
           <ElDescriptionsItem label="成交金额">{{ money(detail.executed) }} 元</ElDescriptionsItem>
           <ElDescriptionsItem label="失败原因">{{ detail.reason || '—' }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="重发交易单" :span="2">
+          <ElDescriptionsItem label="重发交易单" :span="mobile ? 1 : 2">
             <span v-if="detail.newOrderId">
               #{{ detail.newOrderId }} · {{ statusLabel(detail.retryStatus) }} · {{ time(detail.retriedAt) }}
             </span>

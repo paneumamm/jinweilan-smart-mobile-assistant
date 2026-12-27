@@ -1,37 +1,34 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElInput, ElButton } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { login, session } from '../../api/trade'
 
 const router=useRouter()
-const route=useRoute()
-const trader=computed(()=>route.path==='/login/trader')
 const local=import.meta.env.DEV && ['localhost','127.0.0.1'].includes(location.hostname)
 const username=ref('')
-const password=ref('')
+const password=ref(local ? '123456' : '')
 const error=ref('')
 const busy=ref(false)
-watch(trader,()=>{
-  username.value=local?(trader.value?'jy':'tg'):''
-  password.value=local?'123456':''
-  error.value=''
-},{immediate:true})
 
 async function submit() {
-  if (busy.value) return
-  const role=trader.value?'trader':'advisor'
-  busy.value=true
+  if (busy.value || !username.value.trim() || !password.value) return
+  busy.value = true
+  error.value = ''
   try {
-    await login(username.value.trim(),password.value)
-    if(session.value?.role!==role){
-      session.value=null
-      throw Error('账号与当前登录身份不符，请切换登录入口')
+    await login(username.value.trim(), password.value)
+    const role = session.value?.role
+    if (role !== 'advisor' && role !== 'trader') {
+      session.value = null
+      throw Error('无法识别账号身份，请联系管理员')
     }
-    await router.replace(role==='advisor'?'/portfolio-rebalance':'/trade-order')
-  } catch(e) { error.value=(e as Error).message }
-  finally { busy.value=false }
+    await router.replace(role === 'advisor' ? '/portfolio-rebalance' : '/trade-order')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 <template>
@@ -41,7 +38,7 @@ async function submit() {
       <div class="art">
         <small>JINWEILAN　 /　 FUND ADVISORY</small>
         <h1>交易管理系统</h1>
-        <p>{{ trader?'交易单审核　 /　 模拟下单　 /　 交割查询':'组合调仓　 /　 账户调仓　 /　 差错处理' }}</p>
+        <p>投资调仓　 /　 交易执行　 /　 交割与差错处理</p>
         <svg viewBox="0 0 600 290" aria-hidden="true">
           <defs>
             <linearGradient id="fill" x2="0" y2="1"><stop stop-color="#47ffd1" stop-opacity=".36"/><stop offset="1" stop-color="#47ffd1" stop-opacity="0"/></linearGradient>
@@ -59,15 +56,11 @@ async function submit() {
       </div>
       <form class="login" @submit.prevent="submit">
         <h2>账号登录</h2>
-        <div class="roles">
-          <RouterLink to="/login/advisor">投顾登录</RouterLink>
-          <RouterLink to="/login/trader">交易员登录</RouterLink>
-        </div>
-        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入账号"/></label>
+        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入投顾或交易员账号"/></label>
         <label>密码<ElInput v-model="password" :prefix-icon="Lock" type="password" show-password autocomplete="current-password" placeholder="请输入密码"/></label>
         <div v-if="error" role="alert">{{ error }}</div>
-        <ElButton native-type="submit" type="primary" :disabled="!username||!password" :loading="busy">登录系统</ElButton>
-        <small v-if="local">本机测试　账号 {{ trader?'jy':'tg' }}　密码 123456</small>
+        <ElButton native-type="submit" type="primary" :disabled="!username.trim() || !password" :loading="busy">登录系统</ElButton>
+        <small v-if="local">本机测试　投顾 tg　交易员 jy<br>共用密码 123456</small>
       </form>
     </div>
     <footer>东北大学软件学院　 ·　 教学模拟环境　 ·　 不涉及真实交易</footer>
