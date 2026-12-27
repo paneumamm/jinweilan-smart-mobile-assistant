@@ -189,10 +189,10 @@ watch(() => session.value?.token, (token) => {
             {{ fundName(row.sourceName, row.sourceCode) }} → {{ fundName(row.targetName, row.targetCode) }}
           </template>
         </ElTableColumn>
-        <ElTableColumn label="指令金额" width="110">
+        <ElTableColumn align="right" label="指令金额" width="110">
           <template #default="{ row }">{{ money(row.amount) }}</template>
         </ElTableColumn>
-        <ElTableColumn label="成交金额" width="110">
+        <ElTableColumn align="right" label="成交金额" width="110">
           <template #default="{ row }">{{ money(row.executed) }}</template>
         </ElTableColumn>
         <ElTableColumn label="结果" width="72">

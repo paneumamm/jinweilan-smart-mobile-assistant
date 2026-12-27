@@ -55,12 +55,15 @@ async function submit() {
         </svg>
       </div>
       <form class="login" @submit.prevent="submit">
-        <h2>账号登录</h2>
-        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入投顾或交易员账号"/></label>
+        <div class="login-heading">
+          <h2>账号登录</h2>
+          <p>投顾与交易员共用此入口</p>
+        </div>
+        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入账号"/></label>
         <label>密码<ElInput v-model="password" :prefix-icon="Lock" type="password" show-password autocomplete="current-password" placeholder="请输入密码"/></label>
         <div v-if="error" role="alert">{{ error }}</div>
         <ElButton native-type="submit" type="primary" :disabled="!username.trim() || !password" :loading="busy">登录系统</ElButton>
-        <small v-if="local">本机测试　投顾 tg　交易员 jy<br>共用密码 123456</small>
+        <small v-if="local">本机测试　投顾 <b>tg</b>　交易员 <b>jy</b><br>共用密码 <b>123456</b></small>
       </form>
     </div>
     <footer>东北大学软件学院　 ·　 教学模拟环境　 ·　 不涉及真实交易</footer>
