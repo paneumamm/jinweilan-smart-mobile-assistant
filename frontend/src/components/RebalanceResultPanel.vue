@@ -74,18 +74,18 @@ watch(() => [props.orderId, props.status], async () => {
           </button>
         </div>
         <div class="scroll">
-          <table aria-label="调仓结果对比">
+          <table class="record-table" aria-label="调仓结果对比">
             <thead><tr>
               <th>{{ byCategory ? '类别' : '基金' }}</th><th>调仓前（元）</th><th>本次目标</th>
               <th>交割后</th><th>与目标差额（元）</th>
             </tr></thead>
             <tbody>
               <tr v-for="row in rows" :key="byCategory ? row.category : row.code">
-                <td>{{ byCategory ? '' : row.code }} {{ row.name }}</td>
-                <td>{{ money(row.before) }}</td>
-                <td>{{ money(row.target) }} · {{ percent(row.targetWeight) }}</td>
-                <td>{{ money(row.actual) }} · {{ percent(row.actualWeight) }}</td>
-                <td :class="row.difference < 0 ? 'negative' : row.difference > 0 ? 'positive' : 'balanced'">
+                <td :data-label="byCategory ? '类别' : '基金'">{{ byCategory ? '' : row.code }} {{ row.name }}</td>
+                <td data-label="调仓前（元）">{{ money(row.before) }}</td>
+                <td data-label="本次目标">{{ money(row.target) }} · {{ percent(row.targetWeight) }}</td>
+                <td data-label="交割后">{{ money(row.actual) }} · {{ percent(row.actualWeight) }}</td>
+                <td data-label="与目标差额（元）" :class="row.difference < 0 ? 'negative' : row.difference > 0 ? 'positive' : 'balanced'">
                   {{ row.difference > 0 ? '+' : '' }}{{ money(row.difference) }}
                 </td>
               </tr>
@@ -97,22 +97,22 @@ watch(() => [props.orderId, props.status], async () => {
       <details :open="result.status === 'PARTIAL' || result.status === 'FAIL'">
         <summary>执行与重发记录（{{ result.attempts.length }} 笔）</summary>
         <div class="scroll">
-          <table aria-label="执行与重发记录">
+          <table class="record-table" aria-label="执行与重发记录">
             <thead><tr>
               <th>交易单</th><th>交割单</th><th>资金方向</th><th>申请 / 执行（元）</th>
               <th>状态与原因</th><th>后续处理</th>
             </tr></thead>
             <tbody>
               <tr v-for="item in result.attempts" :key="item.itemId">
-                <td>
+                <td data-label="交易单">
                   <RouterLink :to="'/trade-order/' + item.orderId">#{{ item.orderId }}</RouterLink>
                   <span v-if="item.parentSettlementId"> · 重发自交割 #{{ item.parentSettlementId }}</span>
                 </td>
-                <td>{{ item.settlementId ? '#' + item.settlementId : '—' }}</td>
-                <td>{{ item.source || '现金' }} → {{ item.target }}</td>
-                <td>{{ money(item.requested) }} / {{ money(item.executed) }}</td>
-                <td>{{ statusLabels[item.status] }} {{ item.reason }}</td>
-                <td>
+                <td data-label="交割单">{{ item.settlementId ? '#' + item.settlementId : '—' }}</td>
+                <td data-label="资金方向">{{ item.source || '现金' }} → {{ item.target }}</td>
+                <td data-label="申请 / 执行（元）">{{ money(item.requested) }} / {{ money(item.executed) }}</td>
+                <td data-label="状态与原因">{{ statusLabels[item.status] }} {{ item.reason }}</td>
+                <td data-label="后续处理">
                   <RouterLink v-if="item.nextOrderId" :to="'/trade-order/' + item.nextOrderId">重发单 #{{ item.nextOrderId }}</RouterLink>
                   <RouterLink v-else-if="item.status === 'FAIL' && session?.role === 'advisor'"
                     :to="{ path: '/correction', query: { account: result.accountId, settlement: item.settlementId, order: result.rootOrderId } }">
@@ -147,4 +147,9 @@ summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
 .negative { color: #b4392b; }
 .positive { color: #205a9b; }
 .balanced { color: #08765f; }
+@media (max-width: 780px) {
+  table, details table { min-width: 0; }
+  td { text-align: left; }
+  button, summary { min-height: 44px; }
+}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMobile } from '../../useMobile'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElAlert, ElConfigProvider, ElPagination } from 'element-plus'
@@ -14,6 +15,7 @@ import {
 type NoticeType = 'success' | 'warning' | 'error' | 'info'
 interface Notice { type: NoticeType; text: string }
 
+const mobile = useMobile()
 const route = useRoute()
 const order = ref<TradeOrderDetailVO | null>(null)
 const logs = ref<TradeOrderLogVO[]>([])
@@ -190,7 +192,7 @@ watch(() => route.params.id, raw => {
 
       <h3>基金明细 <small>共 {{ order.items.length }} 笔</small></h3>
       <div v-if="order.items.length" class="scroll">
-        <table>
+        <table class="record-table">
           <thead>
             <tr>
               <th>序号</th><th>交易方向</th><th>转出基金</th><th>转入基金（目标）</th>
@@ -199,18 +201,18 @@ watch(() => route.params.id, raw => {
           </thead>
           <tbody>
             <tr v-for="(item, index) in order.items" :key="item.id">
-              <td>{{ index + 1 }}</td>
-              <td><span class="tag" :class="{ neutral: item.tradeDirection === 'CONVERT' }">{{ label(directionLabels, item.tradeDirection) }}</span></td>
-              <td>
+              <td data-label="序号">{{ index + 1 }}</td>
+              <td data-label="交易方向"><span class="tag" :class="{ neutral: item.tradeDirection === 'CONVERT' }">{{ label(directionLabels, item.tradeDirection) }}</span></td>
+              <td data-label="转出基金">
                 <template v-if="item.sourceFundCode">{{ item.sourceFundName }} · {{ item.sourceFundCode }}</template>
                 <span v-else class="muted">现金</span>
               </td>
-              <td>{{ item.fundName }} · {{ item.fundCode }} <small>{{ item.fundCategory }}</small></td>
-              <td>{{ money(item.tradeAmount) }}</td>
-              <td>{{ nav(item.referenceNetValue) }}</td>
-              <td>{{ item.referenceNetValueDate || '未知' }}</td>
-              <td>{{ quantity(item.tradeQuantity) }} <small class="estimate">估算</small></td>
-              <td>
+              <td data-label="转入基金（目标）">{{ item.fundName }} · {{ item.fundCode }} <small>{{ item.fundCategory }}</small></td>
+              <td data-label="申请金额（元）">{{ money(item.tradeAmount) }}</td>
+              <td data-label="参考净值">{{ nav(item.referenceNetValue) }}</td>
+              <td data-label="净值日期">{{ item.referenceNetValueDate || '未知' }}</td>
+              <td data-label="参考份额（估算）">{{ quantity(item.tradeQuantity) }} <small class="estimate">估算</small></td>
+              <td data-label="明细状态 / 失败原因">
                 <span class="tag item-state" :class="'item-' + String(item.status).toLowerCase()">{{ label(statusLabels, item.status) }}</span>
                 <div v-if="item.status === 'FAIL'" class="failure-reason">失败原因：{{ item.failureReason || '未知（无可靠交割原因）' }}</div>
                 <div v-else-if="item.status === 'SUCCESS'" class="success-note">已按可靠交割结果入账</div>
@@ -233,15 +235,15 @@ watch(() => route.params.id, raw => {
       <template v-else>
         <p v-if="logsLoading" class="muted">正在加载操作记录…</p>
         <div v-else-if="logs.length" class="scroll">
-          <table>
+          <table class="record-table">
             <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>订单标识</th><th>日志 ID</th></tr></thead>
             <tbody>
               <tr v-for="entry in logs" :key="entry.id">
-                <td>{{ time(entry.occurredAt) }}</td>
-                <td>{{ actorText(entry.actor) }}</td>
-                <td>{{ actionText(entry.action) }}</td>
-                <td>{{ entry.orderNo }} <small>#{{ entry.orderId }}</small></td>
-                <td>{{ entry.id }}</td>
+                <td data-label="时间">{{ time(entry.occurredAt) }}</td>
+                <td data-label="操作人">{{ actorText(entry.actor) }}</td>
+                <td data-label="动作">{{ actionText(entry.action) }}</td>
+                <td data-label="订单标识">{{ entry.orderNo }} <small>#{{ entry.orderId }}</small></td>
+                <td data-label="日志 ID">{{ entry.id }}</td>
               </tr>
             </tbody>
           </table>
@@ -253,7 +255,7 @@ watch(() => route.params.id, raw => {
             <ElPagination
               :current-page="logsPage" :page-size="logsSize" :total="logsTotal"
               :page-sizes="[10, 20, 50, 100]" background small
-              layout="total, sizes, prev, pager, next, jumper"
+              :pager-count="mobile ? 3 : 7" :layout="mobile ? 'total, sizes, prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
               @current-change="onLogsPage" @size-change="onLogsSize"/>
           </ElConfigProvider>
         </div>

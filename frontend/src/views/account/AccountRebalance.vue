@@ -16,6 +16,11 @@ import {
 } from '../../api/account-rebalance'
 
 const route = useRoute()
+const instructionHeading = ref<HTMLElement>()
+function jumpToInstructions() {
+  instructionHeading.value?.focus({ preventScroll: true })
+  instructionHeading.value?.scrollIntoView({ block: 'start' })
+}
 const workspace = ref<Workspace>()
 const accountId = ref(0)
 const standardPreview = ref<AccountRebalancePreview>()
@@ -323,15 +328,7 @@ onBeforeUnmount(stopPolling)
           </select>
         </label>
         <span class="muted">关联组合：{{ portfolioName }}</span>
-        <ElButton
-          v-if="advisor"
-          type="primary"
-          :disabled="busy || !canConfirm"
-          @click="confirmPlan"
-        >
-          {{ confirmLabel }}
-        </ElButton>
-        <span v-else class="muted">仅投顾可确认单户调仓</span>
+        <span v-if="!advisor" class="muted">仅投顾可确认单户调仓</span>
       </div>
 
       <section v-if="advisor && standardPreview" class="target-editor">
@@ -355,16 +352,16 @@ onBeforeUnmount(stopPolling)
             <ElButton :disabled="busy" @click="resetWeights">恢复标准权重</ElButton>
           </div>
           <div class="scroll">
-            <table aria-label="自定义目标配置">
+            <table class="record-table" aria-label="自定义目标配置">
               <thead><tr><th>基金代码</th><th>基金名称</th><th>交易状态</th><th>目标权重（%）</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="(_, code) in inputs" :key="code">
-                  <td>{{ code }}</td>
-                  <td>{{ fundName(code) }}</td>
-                  <td>{{ fundRestriction(code) }}</td>
-                  <td><input v-model="inputs[code]" :aria-label="code + ' 目标权重（%）'" inputmode="decimal"
+                  <td data-label="基金代码">{{ code }}</td>
+                  <td data-label="基金名称">{{ fundName(code) }}</td>
+                  <td data-label="交易状态">{{ fundRestriction(code) }}</td>
+                  <td data-label="目标权重（%）"><input v-model="inputs[code]" :aria-label="code + ' 目标权重（%）'" inputmode="decimal"
                     placeholder="输入百分比" :disabled="busy" type="text" class="weight-input"/></td>
-                  <td><ElButton type="danger" link :disabled="busy" @click="removeFund(code)">移除</ElButton></td>
+                  <td data-label="操作"><ElButton type="danger" link :disabled="busy" @click="removeFund(code)">移除</ElButton></td>
                 </tr>
               </tbody>
             </table>
@@ -385,6 +382,7 @@ onBeforeUnmount(stopPolling)
           <div>调仓类型<strong>{{ kindLabel[preview.kind] ?? preview.kind }}</strong></div>
           <div>校验结果
             <strong>{{ needsCustomPreview ? '请先预览' : preview.executable ? '可制单' : preview.hasPendingOrder ? '有待处理单' : '不可制单' }}</strong>
+            <button v-if="advisor && canConfirm" class="jump-preview" @click="jumpToInstructions">查看指令 ↓</button>
           </div>
         </div>
         <p class="muted">
@@ -399,7 +397,7 @@ onBeforeUnmount(stopPolling)
 
         <h2>{{ mode === 'custom' ? (customPreview ? '持仓与自定义目标对比' : '标准配置参考（自定义方案尚未预览）') : '持仓与目标配置对比' }}</h2>
         <div class="scroll">
-          <table aria-label="持仓与目标配置对比">
+          <table class="record-table" aria-label="持仓与目标配置对比">
             <thead>
               <tr>
                 <th>基金代码</th>
@@ -416,16 +414,16 @@ onBeforeUnmount(stopPolling)
             </thead>
             <tbody>
               <tr v-for="row in preview.rows" :key="row.fundCode">
-                <td>{{ row.fundCode }}</td>
-                <td>{{ row.fundName }}</td>
-                <td>{{ row.category }}</td>
-                <td>{{ money(row.actualAmount) }}</td>
-                <td>{{ percent(row.actualWeight) }}</td>
-                <td>{{ percent(row.targetWeight) }}</td>
-                <td>{{ money(row.targetAmount) }}</td>
-                <td :class="deviationClass(row.deviationAmount)">{{ signedMoney(row.deviationAmount) }}</td>
-                <td :class="deviationClass(row.deviationWeight)">{{ signedPercent(row.deviationWeight) }}</td>
-                <td>
+                <td data-label="基金代码">{{ row.fundCode }}</td>
+                <td data-label="基金名称">{{ row.fundName }}</td>
+                <td data-label="类型">{{ row.category }}</td>
+                <td data-label="实际持仓（元）">{{ money(row.actualAmount) }}</td>
+                <td data-label="实际占比">{{ percent(row.actualWeight) }}</td>
+                <td data-label="目标占比">{{ percent(row.targetWeight) }}</td>
+                <td data-label="目标金额（元）">{{ money(row.targetAmount) }}</td>
+                <td data-label="偏差金额（元）" :class="deviationClass(row.deviationAmount)">{{ signedMoney(row.deviationAmount) }}</td>
+                <td data-label="偏差占比" :class="deviationClass(row.deviationWeight)">{{ signedPercent(row.deviationWeight) }}</td>
+                <td data-label="状态">
                   <span class="tag" :class="{ neutral: row.status === 'BALANCED' }">
                     {{ statusLabel[row.status] ?? row.status }}
                   </span>
@@ -435,9 +433,9 @@ onBeforeUnmount(stopPolling)
           </table>
         </div>
 
-        <h2>{{ needsCustomPreview ? '标准组合参考指令' : '交易指令预览' }}</h2>
+        <h2 ref="instructionHeading" tabindex="-1">{{ needsCustomPreview ? '标准组合参考指令' : '交易指令预览' }}</h2>
         <div v-if="preview.trades.length" class="scroll">
-          <table aria-label="交易指令预览">
+          <table class="record-table" aria-label="交易指令预览">
             <thead>
               <tr>
                 <th>调出</th>
@@ -449,20 +447,29 @@ onBeforeUnmount(stopPolling)
             </thead>
             <tbody>
               <tr v-for="(trade, index) in preview.trades" :key="index">
-                <td>{{ fundName(trade.source) }}</td>
-                <td>{{ fundName(trade.target) }}</td>
-                <td>{{ money(trade.amount) }}</td>
-                <td>{{ trade.referenceNetValue == null ? '—' : trade.referenceNetValue.toFixed(4) }}</td>
-                <td>{{ trade.quantity == null ? '—' : trade.quantity.toFixed(4) }}</td>
+                <td data-label="调出">{{ fundName(trade.source) }}</td>
+                <td data-label="调入">{{ fundName(trade.target) }}</td>
+                <td data-label="调整金额（元）">{{ money(trade.amount) }}</td>
+                <td data-label="参考净值">{{ trade.referenceNetValue == null ? '—' : trade.referenceNetValue.toFixed(4) }}</td>
+                <td data-label="估算份额">{{ trade.quantity == null ? '—' : trade.quantity.toFixed(4) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p v-else class="empty">当前账户无需调仓，暂无交易指令。</p>
 
+        <ElButton
+          v-if="advisor" class="confirm-account"
+          type="primary"
+          :disabled="busy || !canConfirm"
+          @click="confirmPlan"
+        >
+          {{ confirmLabel }}
+        </ElButton>
+
         <h2>账户调仓历史</h2>
         <div v-if="historyOrders.length" class="scroll">
-          <table aria-label="账户调仓历史">
+          <table class="record-table" aria-label="账户调仓历史">
             <thead>
               <tr>
                 <th>交易单号</th>
@@ -478,27 +485,27 @@ onBeforeUnmount(stopPolling)
             </thead>
             <tbody>
               <tr v-for="order in historyOrders" :key="order.id">
-                <td>
+                <td data-label="交易单号">
                   <router-link :to="'/trade-order/' + order.id">{{ order.orderNo || order.id }}</router-link>
                 </td>
-                <td>{{ kindLabel[order.kind] ?? order.kind }}</td>
-                <td>
+                <td data-label="类型">{{ kindLabel[order.kind] ?? order.kind }}</td>
+                <td data-label="调仓目标">
                   <template v-if="historyTarget(order.sourceId)">
                     <strong>自定义</strong>
                     <div class="muted">{{ historyTargetLabel(order.sourceId) }}</div>
                   </template>
                   <span v-else>标准配置</span>
                 </td>
-                <td>
+                <td data-label="状态">
                   <span class="tag" :class="'status-' + order.status.toLowerCase()">
                     {{ orderStatusLabel[order.status] ?? order.status }}
                   </span>
                 </td>
-                <td>{{ money(order.totalAmount) }}</td>
-                <td>{{ order.createdBy }}</td>
-                <td>{{ time(order.createdAt) }}</td>
-                <td>{{ order.rejection || '—' }}</td>
-                <td><router-link :to="'/trade-order/' + order.id + '#rebalance-result'">查看结果</router-link></td>
+                <td data-label="指令金额（元）">{{ money(order.totalAmount) }}</td>
+                <td data-label="创建人">{{ order.createdBy }}</td>
+                <td data-label="创建时间">{{ time(order.createdAt) }}</td>
+                <td data-label="驳回原因">{{ order.rejection || '—' }}</td>
+                <td data-label="调仓结果"><router-link :to="'/trade-order/' + order.id + '#rebalance-result'">查看结果</router-link></td>
               </tr>
             </tbody>
           </table>
@@ -522,7 +529,8 @@ onBeforeUnmount(stopPolling)
 .account-rebalance .bar { flex-wrap: wrap; row-gap: 4px }
 .alerts { display: grid; gap: 8px; margin-bottom: 12px }
 .alerts:empty { display: none }
-.scroll table { min-width: 640px }
+.jump-preview { display:none }
+.confirm-account { margin-top: 16px }
 .issues { margin: 6px 0 0; padding-left: 20px; text-align: left }
 .buy { color: #07876c }
 .sell { color: #b13c22 }
@@ -531,8 +539,10 @@ onBeforeUnmount(stopPolling)
   .account-rebalance .bar button { margin-left: auto }
 }
 @media (max-width: 780px) {
+  .jump-preview { display:block; min-height:44px }
+  .account-rebalance .metrics > :last-child { flex-wrap:wrap; padding-block:2px; gap:6px }
   .account-rebalance :deep(.bar) { padding: 8px 0; gap: 6px 12px }
-  .account-rebalance .bar h2 { width: 100%; margin: 6px 0 2px }
+  .account-rebalance .bar .muted:last-of-type { order: 1; width: 100% }
   .account-rebalance .tools { flex-direction: column; align-items: stretch; gap: 8px }
   .account-rebalance .tools label { justify-content: space-between }
   .account-rebalance .tools select { flex: 1; min-width: 0; max-width: 70% }

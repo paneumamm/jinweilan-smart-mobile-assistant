@@ -176,18 +176,18 @@ async function reject(id:number) {
           </table></div>
         </template>
         <h2>调仓明细预览</h2>
-        <div class="scroll"><table>
+        <div class="scroll"><table class="record-table">
           <thead><tr><th>财富账号</th><th>账户名称</th><th>实际持仓（元）</th><th>拟调出 → 拟调入</th><th>调整金额（元）</th><th>账户状态</th></tr></thead>
           <tbody>
             <tr v-for="a in visibleAccounts" :key="a.id">
-              <td>{{a.id}}</td><td>{{a.name}}</td>
-              <td><div v-for="(v,k) in a.snapshot.holdings" :key="k">{{fund(k)}}　{{money(v)}}</div><div v-if="a.snapshot.cash">现金　{{money(a.snapshot.cash)}}</div></td>
+              <td data-label="财富账号">{{a.id}}</td><td data-label="账户名称">{{a.name}}</td>
+              <td data-label="实际持仓（元）"><div v-for="(v,k) in a.snapshot.holdings" :key="k">{{fund(k)}}　{{money(v)}}</div><div v-if="a.snapshot.cash">现金　{{money(a.snapshot.cash)}}</div></td>
               <template v-if="a.preview.length&&(!batch||a.matches)">
-                <td><div v-for="(l,i) in a.preview" :key="i">{{fund(l.source)}} → {{fund(l.target)}}</div></td>
-                <td><div v-for="(l,i) in a.preview" :key="i">{{money(l.amount)}}</div></td>
+                <td data-label="拟调出 → 拟调入"><div v-for="(l,i) in a.preview" :key="i">{{fund(l.source)}} → {{fund(l.target)}}</div></td>
+                <td data-label="调整金额（元）"><div v-for="(l,i) in a.preview" :key="i">{{money(l.amount)}}</div></td>
               </template>
-              <template v-else><td>—</td><td>—</td></template>
-              <td><span class="tag" :class="batch&&!a.matches ? 'neutral' : a.preview.length ? 'status-pending' : 'status-success'">{{batch&&!a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标'}}</span>
+              <template v-else><td data-label="拟调出 → 拟调入">—</td><td data-label="调整金额（元）">—</td></template>
+              <td data-label="账户状态"><span class="tag" :class="batch&&!a.matches ? 'neutral' : a.preview.length ? 'status-pending' : 'status-success'">{{batch&&!a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标'}}</span>
                 <div v-if="batch && pending.includes(a.id)" class="muted"><RouterLink :to="{ path: '/trade-order', query: { status: 'PENDING', accountId: a.id } }">有待处理交易单</RouterLink></div>
               </td>
             </tr>
