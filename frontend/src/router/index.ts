@@ -12,6 +12,10 @@ export const entries = [
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.path !== from.path || to.query.portfolio !== from.query.portfolio) return { top: 0 }
+  },
   routes: [
     { path: '/', component: () => import('../views/dashboard/Home.vue'), meta: { title: '工作台' } },
     { path: '/trade-order', meta: { title: '交易单管理', desc: '分页查询交易单并进入详情，查看来源、状态与基金明细。' },
@@ -28,14 +32,14 @@ const router = createRouter({
           ? () => import('../views/Correction.vue')
           : () => import('../views/Trading.vue')
     })),
-    { path: '/login', redirect: '/login/advisor' },
-    { path: '/login/:role(advisor|trader)', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
+    { path: '/login/:role(advisor|trader)', redirect: '/login' },
+    { path: '/login', component: () => import('../views/auth/Login.vue'), meta: { title: '登录' } },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })
 
 router.beforeEach(to => {
-  if (to.path.startsWith('/login')) return session.value ? '/' : true
-  return session.value ? true : '/login/advisor'
+  if (to.path === '/login') return session.value ? '/' : true
+  return session.value ? true : '/login'
 })
 export default router

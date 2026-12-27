@@ -21,10 +21,7 @@ small,.muted,footer{color:#75849a;font-size:13px}
 .art p{color:#daedf6;font-size:16px;letter-spacing:1px}
 .art svg{width:100%;margin:34px 0 -38px}
 .login{background:white;width:394px;max-width:100%;display:grid;gap:19px;padding:34px 38px;border-radius:7px;box-shadow:0 18px 48px #04193940}
-.login h2{font-size:23px}
-.roles{display:flex;border-bottom:1px solid var(--line)}
-.roles a{flex:1;text-align:center;padding:8px;color:#60718a;font-size:16px}
-.roles .router-link-active{color:#00856d;border-bottom:3px solid var(--green);font-weight:bold}
+.login h2{font-size:23px;margin:0}
 .login .el-input{height:43px;margin-top:7px}
 .login .el-button{height:44px;font-size:16px}
 .login small,footer{text-align:center}
@@ -99,8 +96,8 @@ article>.muted{margin-top:28px}
 .shell{--side:0px}
 aside{position:static;width:100%}
 aside .brand,nav small,header>button:first-child,.crumb,.entry span,.art{display:none}
-nav{display:flex;overflow:auto;padding:0}
-nav a{padding:12px;border:0}
+nav{padding:0}
+nav a{border:0}
 nav svg{display:none}
 header,.tabs{padding:0 10px}
 article{margin:6px;padding:0 10px 20px}
@@ -142,4 +139,107 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--blue);outline-off
   .el-dialog .el-descriptions__table{white-space:normal;overflow-wrap:anywhere;table-layout:fixed}
   .el-dialog .el-descriptions__cell{padding:7px!important}
   .el-message-box{width:calc(100vw - 24px);max-width:420px}
+}
+
+/* Workspace and list controls */
+.mobile-brand { display:none }
+.tabs { position:relative; scrollbar-width:thin }
+.tabs > * { flex:none }
+nav a.selected { color:#08745f; background:#eaf9f4; border-color:var(--green) }
+.bar h2 { margin:14px 0 }
+.bar > button, .logout { min-height:40px }
+.date-range { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.module-page .tools, .filters { gap:12px 16px }
+.module-page .tools label { flex-wrap:nowrap; white-space:nowrap }
+.module-page .el-table { --el-table-header-bg-color:#f5f8fb; --el-table-header-text-color:#435771 }
+.metrics > * { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+.chart { flex-wrap:wrap }
+@media(min-width:781px) {
+  .catalog table:has(.open) tr > :last-child:not([colspan]) {
+    position:sticky; right:0; box-shadow:-1px 0 var(--line); background:#fff
+  }
+  .catalog table:has(.open) thead tr > :last-child { background:#f5f8fb }
+  .module-page .tools { gap:12px }
+  .module-page .tools label { gap:6px }
+  .scroll .record-table td, .scroll .record-table th { padding:9px 11px }
+}
+@media(max-width:780px) {
+  .login-page { min-height:100dvh }
+  .login-page .brand { padding:16px; gap:7px; white-space:nowrap }
+  .brand span { padding-left:10px; margin-left:3px }
+  .login-body { flex:1; min-height:0; padding:28px 16px }
+  .login .el-input { min-height:44px }
+  footer { padding:16px 8px; font-size:12px; text-wrap:balance }
+  aside { border:0 }
+  nav { display:grid; grid-template-columns:repeat(3,1fr); border-bottom:1px solid var(--line) }
+  nav a { justify-content:center; padding:0 4px; min-height:44px }
+  nav a.selected, nav a.router-link-active { box-shadow:inset 0 -2px var(--green); font-weight:600 }
+  header { height:44px; gap:6px; padding:0 10px }
+  .mobile-brand { display:flex; align-items:center; gap:6px; color:#183453; font-weight:600; min-height:44px }
+  .mobile-brand .mark { width:22px; height:22px }
+  .tabs { display:none }
+  article { min-height:calc(100dvh - 145px) }
+  .bar { margin-bottom:12px; gap:4px 10px }
+  .bar h2 { margin:6px 0 }
+  .bar > button, .logout, .action-group .el-button, .el-dialog .el-button,
+  .decision-row button, .editor-head button, .manual button, .record-table button { min-height:44px }
+  .entry { gap:10px; padding:15px 8px }
+  .metrics { margin:14px 0; align-items:stretch }
+  .metrics > * { padding:9px 4px }
+  .metrics > :nth-child(odd) { border-left:0 }
+  .metrics > :nth-child(n+3) { border-top:1px solid var(--line) }
+  .metrics > :last-child:nth-child(odd) { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:12px; background:#f5f8fb }
+  .metrics strong { font-size:19px }
+  .confirm-account { width:100%; min-height:44px }
+  .tools, .module-page .tools, .filters { margin:12px 0; gap:10px }
+  .module-page .tools, .filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .module-page .tools label, .filters label { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; font-size:13px }
+  .tools label:first-child, .filters label:nth-child(3), .date-range, .tools .action-group { grid-column:1/-1 }
+  .filters label:nth-child(2) { grid-row:2 }
+  .filters label:nth-child(4) { grid-row:2; grid-column:2 }
+  .date-range { display:grid; gap:8px }
+  .date-range label { display:grid; grid-template-columns:68px minmax(0,1fr); text-align:right }
+  .module-page .tools label > *, .filters label > * { width:100%!important; min-width:0 }
+  .tools select, .filters input.control, .tools .el-input__wrapper, .tools .el-select__wrapper,
+  .pool-tools select, .pool-tools .el-input__wrapper, .manual input, .manual .el-select__wrapper { min-height:40px; padding-inline:8px }
+  .action-group .el-button { flex:1; margin:0 }
+  .trading .action-group .el-button { flex:auto; padding-inline:8px; line-height:1.45 }
+  .trading .action-group .el-button:first-child { flex:none }
+  .trading .action-group .el-button:last-child { flex:1; min-width:165px }
+  .module-page .page-description { font-size:13px; margin-bottom:8px }
+  .el-dialog .tools label { width:100%; flex-wrap:wrap }
+  .el-dialog .tools .el-select { max-width:100%; width:100%!important }
+  .el-dialog .el-dialog__footer { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end }
+  .el-dialog__footer .el-button + .el-button { margin-left:0 }
+  .pager .el-pagination, .log-pager .el-pagination {
+    min-width:0; flex-wrap:wrap; justify-content:center; gap:6px 0; margin:auto
+  }
+  .el-pagination .el-pagination__sizes { margin-right:0 }
+  .el-pagination .el-pager li, .el-pagination button { min-width:36px; height:40px }
+  .el-pagination.is-background .el-pager li { margin:0 1px }
+  .records { margin:0; padding:0; list-style:none }
+  .records li, .record-table tbody tr {
+    padding:12px; border:1px solid var(--line); border-radius:4px; margin-bottom:10px;
+    overflow-wrap:anywhere; font-variant-numeric:tabular-nums
+  }
+  .record-head, .record-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+  .records p { margin-top:4px }
+  .record-actions { border-top:1px solid var(--line); margin-top:8px; padding-top:6px }
+  .records a, .record-actions button, .record-table a { display:inline-flex; align-items:center; min-height:44px }
+  .record-table, .record-table tbody { display:block; white-space:normal }
+  .record-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .record-table tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px }
+  .record-table td { display:block; border:0; padding:0; min-width:0; font-size:14px; line-height:1.5 }
+  .record-table td::before { content:attr(data-label); display:block; color:#60718a; font-size:12px; margin-bottom:2px }
+  .record-table td[colspan], .record-table td:last-child:nth-child(odd),
+  .catalog .record-table td:nth-child(2), .manual .record-table td[data-label="变化（百分点）"],
+  .trade-detail .record-table td:nth-child(4) { grid-column:1/-1 }
+  .record-table td[data-label="操作"]::before { display:none }
+  .record-table td[data-label="操作"] { align-self:end; justify-self:end }
+  .manual .record-table td[data-label="操作"] { grid-area:1/2 }
+  .manual .record-table input { max-width:calc(100% - 22px) }
+  .trade-detail .bar .muted { overflow-wrap:anywhere; min-width:0 }
+  .trade-detail .bar .back { display:flex; align-items:center; min-height:44px }
+  .trade-detail .headline > div { min-width:0 }
+  .legend { white-space:normal; overflow-wrap:anywhere }
 }

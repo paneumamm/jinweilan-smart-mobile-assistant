@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useMobile } from '../../useMobile'
 import { useRoute, useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -10,6 +11,8 @@ import {
   type OrderSourceType, type OrderStatus, type TradeOrderListVO,
 } from '../../api/tradeOrder'
 
+const mobile = useMobile()
+const expanded = ref(false)
 const route = useRoute()
 const router = useRouter()
 const orders = ref<TradeOrderListVO[]>([])
@@ -28,6 +31,7 @@ const filters = reactive({
   from: '',
   to: '',
 })
+const filterCount = computed(() => Object.values(filters).filter(value => value !== '').length)
 const advisor = computed(() => session.value?.role === 'advisor')
 const sourceOptions: OrderSourceType[] = ['OPEN', 'PORTFOLIO_REBALANCE', 'ACCOUNT_REBALANCE', 'CORRECTION']
 const statusOptions: OrderStatus[] = ['PENDING', 'SUCCESS', 'PARTIAL', 'FAIL', 'REJECTED']
@@ -147,7 +151,11 @@ onMounted(() => {
     <ElAlert v-if="error" :title="error" type="error" show-icon @close="error = ''"/>
     <ElAlert v-if="decisionNotice" :title="decisionNotice.text" :type="decisionNotice.type" show-icon @close="decisionNotice = null"/>
 
-    <form class="tools filters" @submit.prevent="search">
+    <button v-if="mobile" class="filter-toggle" aria-controls="order-filters" :aria-expanded="expanded" @click="expanded = !expanded">
+      {{ expanded ? '收起筛选' : '筛选交易单' }}{{ filterCount ? '（' + filterCount + '）' : '' }}
+      <span aria-hidden="true">{{ expanded ? '▴' : '▾' }}</span>
+    </button>
+    <form v-show="!mobile || expanded" id="order-filters" class="tools filters" @submit.prevent="search">
       <label>交易单号
         <input v-model.trim="filters.orderNo" class="control" type="text" maxlength="32" placeholder="支持编号片段">
       </label>
@@ -169,12 +177,14 @@ onMounted(() => {
           <option v-for="s in statusOptions" :key="s" :value="s">{{ statusLabels[s] }}</option>
         </select>
       </label>
-      <label>创建时间从
-        <input v-model="filters.from" class="control" type="datetime-local" aria-label="创建时间起始">
-      </label>
-      <label>至
-        <input v-model="filters.to" class="control" type="datetime-local" aria-label="创建时间结束">
-      </label>
+      <div class="date-range">
+        <label>创建时间从
+          <input v-model="filters.from" class="control" type="datetime-local" aria-label="创建时间起始">
+        </label>
+        <label>至
+          <input v-model="filters.to" class="control" type="datetime-local" aria-label="创建时间结束">
+        </label>
+      </div>
       <div class="action-group">
         <ElButton native-type="submit" type="primary" :loading="loading">查询</ElButton>
         <ElButton @click="reset">重置</ElButton>
@@ -183,12 +193,12 @@ onMounted(() => {
 
     <p v-if="loading" class="empty">正在加载交易单…</p>
     <template v-else-if="orders.length">
-      <div class="scroll">
+      <div class="scroll desktop-orders">
         <table>
           <thead>
             <tr>
               <th>交易单编号</th><th>来源</th><th>财富账户</th><th>组合</th>
-              <th>申请总金额（元）</th><th>状态</th><th>备注 / 驳回原因</th><th>创建时间</th><th>操作</th>
+              <th>申请总金额（元）</th><th>状态</th><th>备注 / 驳回原因</th><th>创建时间</th><th class="order-actions">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -208,7 +218,7 @@ onMounted(() => {
                 <span v-if="!o.remark && !o.rejection" class="muted">—</span>
               </td>
               <td>{{ time(o.createdAt) }}</td>
-              <td>
+              <td class="order-actions">
                 <RouterLink :to="'/trade-order/' + o.id">查看详情</RouterLink>
                 <TradeOrderDecision :order="o" @changed="load" @notify="decisionNotice = $event"/>
               </td>
@@ -216,13 +226,37 @@ onMounted(() => {
           </tbody>
         </table>
       </div>
+      <ul class="mobile-orders" aria-label="交易单">
+        <li v-for="o in orders" :key="o.id" class="order-card">
+          <div class="order-card-header">
+            <strong>{{ o.accountId }} · {{ o.accountName }}</strong>
+            <span class="tag" :class="'status-' + o.status.toLowerCase()">{{ statusLabels[o.status] || o.status }}</span>
+          </div>
+          <p class="order-card-reference">{{ o.orderNo }} · {{ sourceLabels[o.sourceType] || o.sourceType }}</p>
+          <div class="order-card-footer">
+            <div class="order-card-amount">
+              <span class="muted">申请总金额（元）</span>
+              <strong>{{ money(o.totalAmount) }}</strong>
+            </div>
+            <RouterLink class="order-card-link" :to="'/trade-order/' + o.id" :aria-label="`查看详情：${o.orderNo}`">
+              查看详情 <span aria-hidden="true">›</span>
+            </RouterLink>
+          </div>
+        </li>
+      </ul>
       <div class="pager">
         <ElConfigProvider :locale="zhCn">
           <ElPagination
+            class="desktop-pagination"
             :current-page="page" :page-size="size" :total="total"
             :page-sizes="[10, 20, 50, 100]"
             layout="total, sizes, prev, pager, next, jumper"
             @current-change="onPageChange" @size-change="onSizeChange"/>
+          <ElPagination
+            class="mobile-pagination"
+            :current-page="page" :page-size="size" :total="total" :pager-count="3"
+            layout="prev, pager, next"
+            @current-change="onPageChange"/>
         </ElConfigProvider>
       </div>
     </template>
@@ -236,8 +270,36 @@ onMounted(() => {
 .control[type="text"]{width:160px}
 .control[type="datetime-local"]{width:205px}
 .pager{display:flex;justify-content:flex-end;margin-top:18px}
+.mobile-orders,.mobile-pagination{display:none}
+.desktop-orders table{border-collapse:separate;border-spacing:0}
+.desktop-orders th,.desktop-orders td{border-left:0;border-top:0}
+.desktop-orders tr>*:first-child{border-left:1px solid var(--line)}
+.desktop-orders thead th{border-top:1px solid var(--line)}
+.order-actions{position:sticky;right:0;z-index:1;white-space:nowrap;box-shadow:-1px 0 var(--line)}
+td.order-actions{background:#fff}
+th.order-actions{background:#f2f6fa}
+.order-actions :deep(.order-decision){margin-left:8px}
 td button{margin-left:8px}
-.note-cell{white-space:normal;min-width:160px;max-width:240px}
+.desktop-orders th,.desktop-orders td{padding-inline:9px}
+.note-cell{white-space:normal;min-width:130px;max-width:240px}
 .remark-line{color:#40546d;overflow-wrap:anywhere}
 .note-cell .reason{font-size:12px;line-height:1.7}
+
+@media(max-width:780px){
+  .filter-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;background:#f5f8fb;padding:0 12px;color:#315579}
+  .desktop-orders,.desktop-pagination{display:none}
+  .mobile-orders{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+  .order-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:4px}
+  .order-card-header,.order-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .order-card-header strong,.order-card-amount{min-width:0;overflow-wrap:anywhere}
+  .order-card-header .tag,.order-card-link{flex-shrink:0;white-space:nowrap}
+  .order-card-reference{margin:5px 0 8px;color:#566780;font-size:12px;overflow-wrap:anywhere}
+  .order-card-footer{border-top:1px solid var(--line);padding-top:8px}
+  .order-card-amount{display:grid;gap:2px;font-variant-numeric:tabular-nums}
+  .order-card-amount .muted{font-size:12px}
+  .order-card-amount strong{font-size:18px}
+  .order-card-link{display:inline-flex;align-items:center;min-height:44px;gap:6px;padding:0 8px}
+  .pager{justify-content:center}
+  .mobile-pagination{display:flex}
+}
 </style>

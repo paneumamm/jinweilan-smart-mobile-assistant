@@ -35,21 +35,21 @@ const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFra
   <section class="catalog">
     <h2>组合列表 <small>{{ portfolios.length }} 个组合</small></h2>
     <div class="scroll">
-      <table aria-label="组合列表">
+      <table class="record-table" aria-label="组合列表">
         <thead><tr>
           <th>组合名称</th><th>成份基金及目标权重</th><th>关联账户</th><th>匹配账户</th><th>待调整</th><th>操作</th>
         </tr></thead>
         <tbody>
           <tr v-for="p in portfolios" :key="p.id">
-            <td><RouterLink class="name" :to="{ query: { portfolio: p.id } }">{{ p.name }}</RouterLink></td>
-            <td>
+            <td data-label="组合名称"><RouterLink class="name" :to="{ query: { portfolio: p.id } }">{{ p.name }}</RouterLink></td>
+            <td data-label="成份基金及目标权重">
               <div v-if="p.components.length" class="components">
                 <span v-for="[code, weight] in p.components" :key="code">{{ code }} {{ percentage.format(weight) }}</span>
               </div>
               <small v-else>暂无配置快照</small>
             </td>
-            <td>{{ p.total }} 户</td><td>{{ p.matched }} 户</td><td>{{ p.adjust }} 户</td>
-            <td><RouterLink class="open" :to="{ query: { portfolio: p.id } }">
+            <td data-label="关联账户">{{ p.total }} 户</td><td data-label="匹配账户">{{ p.matched }} 户</td><td data-label="待调整">{{ p.adjust }} 户</td>
+            <td data-label="操作"><RouterLink class="open" :to="{ query: { portfolio: p.id } }">
               查看组合 <ArrowRight/>
             </RouterLink></td>
           </tr>
@@ -66,16 +66,16 @@ const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFra
       <ElInput v-model="query" clearable :prefix-icon="Search" placeholder="搜索基金代码或名称" aria-label="搜索基金代码或名称"/>
     </div>
     <div class="scroll">
-      <table aria-label="基金池">
+      <table class="record-table" aria-label="基金池">
         <thead><tr><th>基金代码</th><th>基金名称</th><th>基金类型</th><th>风险等级</th><th>申购 / 赎回</th><th>状态</th><th>所属组合（按可用快照）</th></tr></thead>
         <tbody>
           <tr v-for="f in funds" :key="f.code">
-            <td>{{ f.code }}</td><td>{{ f.name }}</td><td>{{ f.category }}</td>
-            <td>{{ f.risk_level || '—' }}</td>
-            <td><span :class="{'restricted': f.subscription_status !== 'OPEN'}">{{ statusLabels[f.subscription_status || ''] || '—' }}</span>
+            <td data-label="基金代码">{{ f.code }}</td><td data-label="基金名称">{{ f.name }}</td><td data-label="基金类型">{{ f.category }}</td>
+            <td data-label="风险等级">{{ f.risk_level || '—' }}</td>
+            <td data-label="申购 / 赎回"><span :class="{'restricted': f.subscription_status !== 'OPEN'}">{{ statusLabels[f.subscription_status || ''] || '—' }}</span>
               / <span :class="{'restricted': f.redemption_status !== 'OPEN'}">{{ statusLabels[f.redemption_status || ''] || '—' }}</span></td>
-            <td><span class="tag" :class="f.status === 'ACTIVE' ? 'status-success' : 'status-fail'">{{ statusLabels[f.status || ''] || '未知' }}</span></td>
-            <td>
+            <td data-label="状态"><span class="tag" :class="f.status === 'ACTIVE' ? 'status-success' : 'status-fail'">{{ statusLabels[f.status || ''] || '未知' }}</span></td>
+            <td data-label="所属组合（按可用快照）">
               <span v-for="p in portfolios.filter(p => p.components.some(([code]) => code === f.code))"
                 :key="p.id" class="tag">{{ p.name }}</span>
               <span class="unassigned muted">—</span>
