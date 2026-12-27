@@ -275,7 +275,7 @@ watch(() => session.value?.token, (token) => {
               </div>
               <p class="muted">交割 #{{ row.settlementId }} · {{ row.category }}</p>
               <p>{{ fundName(row.sourceName, row.sourceCode) }} → {{ fundName(row.targetName, row.targetCode) }}</p>
-              <p>指令 {{ money(row.amount) }} · 成交 {{ money(row.executed) }} 元</p>
+              <p>指令 {{ money(row.amount) }} · 成交 <b>{{ money(row.executed) }}</b> 元</p>
               <p class="reason">失败原因：{{ row.reason || '—' }}</p>
               <div class="record-actions">
                 <RouterLink :to="'/trade-order/' + row.orderId">原交易单 #{{ row.orderId }}</RouterLink>
@@ -299,7 +299,7 @@ watch(() => session.value?.token, (token) => {
               </template>
             </ElTableColumn>
             <ElTableColumn prop="category" label="类别" width="90"/>
-            <ElTableColumn label="指令 / 成交" width="150">
+            <ElTableColumn align="right" label="指令 / 成交" width="150">
               <template #default="{ row }">{{ money(row.amount) }} / {{ money(row.executed) }}</template>
             </ElTableColumn>
             <ElTableColumn label="失败原因" min-width="150">

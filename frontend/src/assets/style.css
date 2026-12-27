@@ -104,7 +104,7 @@ select:hover,.tools input.control:hover { border-color:#97afcf }
 .tools .el-button { margin-left:0 }
 .action-group { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto }
 .action-group .el-button+.el-button,.filters .action-group { margin-left:0 }
-.filters,.module-page .tools { padding:18px; border-radius:10px; background:#f6f8fc }
+.filters,.module-page .tools:not(.el-dialog .tools) { padding:14px; border-radius:10px; background:#f6f8fc }
 .overview { display:grid; grid-template-columns:46% 54%; border-block:1px solid var(--line); padding-bottom:18px }
 .overview .allocation { padding-right:24px }
 .metrics { display:flex; margin:20px 0; background:#f5f8fd; border-radius:10px; overflow:hidden }
@@ -117,7 +117,8 @@ select:hover,.tools input.control:hover { border-color:#97afcf }
 .scroll { overflow:auto; margin-top:14px }
 table { border-collapse:collapse; width:100%; white-space:nowrap; font-size:14px; font-variant-numeric:tabular-nums }
 th,td { border:0; border-bottom:1px solid var(--line); padding:11px 14px; text-align:left; line-height:1.6 }
-th { background:#f6f8fc; font-weight:500; font-size:13px; color:#53647e }
+th { background:#eef4f9; font-weight:600; font-size:13px; color:#3c526a }
+.numeric { text-align:right; font-weight:600; font-variant-numeric:tabular-nums }
 tbody tr:hover { background:#f5f9ff }
 .neutral { background:#f0f3f6; color:#576980 }
 .empty { padding:64px 0; text-align:center; color:var(--muted) }
@@ -125,13 +126,19 @@ tbody tr:hover { background:#f5f9ff }
 .entry svg { background:#eaf1ff; box-sizing:content-box; padding:10px; border-radius:9px }
 .entry b { color:var(--ink); width:100px; font-size:15px }
 .entry span { color:var(--muted) }
-.entry u { margin-left:auto; text-decoration:none }
 .entry:hover { background:#f5f9ff }
 article>.muted { margin-top:28px }
 .date-range { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
 .module-page .tools, .filters { gap:12px 16px }
 .module-page .tools label { white-space:nowrap }
-.module-page .el-table { --el-table-header-bg-color:#f5f8fb; --el-table-header-text-color:#435771 }
+.module-page .el-table { --el-table-header-bg-color:#eef4f9; --el-table-header-text-color:#435771 }
+.module-page .el-table .cell { padding-inline:9px; line-height:1.65; font-variant-numeric:tabular-nums }
+.module-page .el-table td { color:#2b415a }
+.module-page .el-tag--danger { color:#a83229 }
+.module-page .el-tag--success { color:#08725b }
+.module-page .el-tag--warning { color:#895305 }
+.module-page .tools .action-group { margin-left:0 }
+.tag { display:inline-block; font-weight:500; white-space:nowrap }
 .el-dialog,.el-message-box { --el-dialog-border-radius:14px; --el-messagebox-border-radius:14px; padding:22px }
 .el-message-box .el-message-box__message p { line-height:1.8 }
 .el-message-box .el-message-box__btns { padding-top:20px }
@@ -150,7 +157,7 @@ article>.muted { margin-top:28px }
 
 .module-page .pager, .trade-orders .pager, .trade-detail .log-pager { overflow-x:auto; justify-content:flex-end }
 .module-page .el-table { width: 100% }
-.tag.status-pending { background:#fff3db;color:#965900 }
+.tag.status-pending { background:#e8f2fc;color:#155997 }
 .tag.status-success { background:#e4f8ef;color:#087c62 }
 .tag.status-partial { background:#fff3db;color:#965900 }
 .tag.status-fail,.tag.status-rejected { background:#fff0ed;color:#b53b2d }
@@ -199,6 +206,10 @@ button:focus-visible,a:focus-visible { outline:2px solid var(--blue);outline-off
   .metrics { display:grid; grid-template-columns:1fr 1fr }
   .bar > button, .logout, .action-group .el-button, .el-dialog .el-button,
   .decision-row button, .editor-head button, .manual button, .record-table button { min-height:44px }
+  .record-head strong, .order-card-header strong, .records b { font-size:16px; color:var(--ink) }
+  .records li, .record-table tbody tr, .order-card { box-shadow:0 2px 5px #15375a08 }
+  .record-actions a { font-weight:500 }
+  .records .reason { color:#ac392c }
   .entry { gap:10px; padding:15px 8px }
   .metrics { margin:14px 0; align-items:stretch }
   .metrics > * { padding:9px 4px }

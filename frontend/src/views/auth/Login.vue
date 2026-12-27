@@ -55,8 +55,11 @@ async function submit() {
         </svg>
       </div>
       <form class="login" @submit.prevent="submit">
-        <h2>账号登录</h2>
-        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入投顾或交易员账号"/></label>
+        <div class="login-heading">
+          <h2>账号登录</h2>
+          <p>投顾与交易员共用此入口</p>
+        </div>
+        <label>账号<ElInput v-model="username" :prefix-icon="User" autocomplete="username" placeholder="请输入账号"/></label>
         <label>密码<ElInput v-model="password" :prefix-icon="Lock" type="password" show-password autocomplete="current-password" placeholder="请输入密码"/></label>
         <div v-if="error" role="alert">{{ error }}</div>
         <ElButton native-type="submit" type="primary" :disabled="!username.trim() || !password" :loading="busy">登录系统</ElButton>
@@ -88,6 +91,10 @@ async function submit() {
 .art p { color:#cedef2; font-size:16px; letter-spacing:1px }
 .art svg { width:100%; margin:34px 0 0 }
 .login { grid-template-columns:minmax(0,1fr); background:white; width:410px; max-width:100%; display:grid; gap:20px; padding:36px 40px; border-radius:18px; box-shadow:0 24px 72px #04193944 }
+.login-heading p { margin-top:6px; color:var(--muted) }
+.login label { font-weight:600; color:#253f5d }
+.login .el-input { font-weight:400 }
+.login .el-button { font-weight:600 }
 .login h2 { font-size:24px; margin:0 0 4px }
 .login .el-input { height:46px; margin-top:8px }
 .login .el-button { height:46px; font-size:16px }
@@ -106,6 +113,7 @@ footer { padding:26px 10px; color:#b5c9df; text-align:center }
   .art h1 { margin:0; font-size:28px }
   .art small,.art p,.art svg { display:none }
   .login { padding:26px 22px; gap:16px }
+  .login-heading p { font-size:13px }
   .login h2 { font-size:20px }
   .demo button { min-height:44px }
   footer { font-size:12px; text-wrap:balance }
