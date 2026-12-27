@@ -198,7 +198,7 @@ onMounted(() => {
           <thead>
             <tr>
               <th>交易单编号</th><th>来源</th><th>财富账户</th><th>组合</th>
-              <th>申请总金额（元）</th><th>状态</th><th>备注 / 驳回原因</th><th>创建时间</th><th class="order-actions">操作</th>
+              <th class="numeric">申请总金额（元）</th><th>状态</th><th>备注 / 驳回原因</th><th>创建时间</th><th class="order-actions">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -210,7 +210,7 @@ onMounted(() => {
               <td><span class="tag" :class="{ neutral: o.sourceType !== 'OPEN' }">{{ sourceLabels[o.sourceType] || o.sourceType }}</span></td>
               <td>{{ o.accountId }} · {{ o.accountName }}</td>
               <td>{{ o.portfolioName }}</td>
-              <td>{{ money(o.totalAmount) }}</td>
+              <td class="numeric">{{ money(o.totalAmount) }}</td>
               <td><span class="tag" :class="'status-' + o.status.toLowerCase()">{{ statusLabels[o.status] || o.status }}</span></td>
               <td class="note-cell">
                 <div v-if="o.remark" class="remark-line">{{ o.remark }}</div>
@@ -280,16 +280,17 @@ td.order-actions{background:#fff}
 th.order-actions{background:#f2f6fa}
 .order-actions :deep(.order-decision){margin-left:8px}
 td button{margin-left:8px}
-.desktop-orders th,.desktop-orders td{padding-inline:9px}
-.note-cell{white-space:normal;min-width:130px;max-width:240px}
+.desktop-orders th,.desktop-orders td{padding-inline:7px}
+.note-cell{white-space:normal;min-width:112px;max-width:240px}
 .remark-line{color:#40546d;overflow-wrap:anywhere}
 .note-cell .reason{font-size:12px;line-height:1.7}
 
 @media(max-width:780px){
-  .filter-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;background:#f5f8fb;padding:0 12px;color:#315579}
+  .bar > .muted { display:none }
+  .filter-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;background:#eef4f9;padding:0 12px;color:#245784}
   .desktop-orders,.desktop-pagination{display:none}
   .mobile-orders{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
-  .order-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:4px}
+  .order-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:6px}
   .order-card-header,.order-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .order-card-header strong,.order-card-amount{min-width:0;overflow-wrap:anywhere}
   .order-card-header .tag,.order-card-link{flex-shrink:0;white-space:nowrap}
@@ -297,8 +298,8 @@ td button{margin-left:8px}
   .order-card-footer{border-top:1px solid var(--line);padding-top:8px}
   .order-card-amount{display:grid;gap:2px;font-variant-numeric:tabular-nums}
   .order-card-amount .muted{font-size:12px}
-  .order-card-amount strong{font-size:18px}
-  .order-card-link{display:inline-flex;align-items:center;min-height:44px;gap:6px;padding:0 8px}
+  .order-card-amount strong{font-size:21px}
+  .order-card-link{font-weight:600;display:inline-flex;align-items:center;min-height:44px;gap:6px;padding:0 8px}
   .pager{justify-content:center}
   .mobile-pagination{display:flex}
 }
