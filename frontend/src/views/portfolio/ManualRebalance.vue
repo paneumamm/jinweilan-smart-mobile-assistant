@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import { useMobile } from '../../useMobile'
 import { api, type Leg, type Workspace } from '../../api/trade'
 
 type Weights = Record<string, number>
@@ -16,6 +17,7 @@ interface Preview {
   }[]
 }
 
+const mobile = useMobile()
 const props = defineProps<{
   portfolio: number
   name: string
@@ -135,21 +137,21 @@ async function confirmPlan() {
       </ElSelect>
       <small>按调仓前的成份基金匹配账户</small>
     </div>
-    <div class="scroll"><table aria-label="调仓前后权重对比">
+    <div class="scroll"><table class="record-table" aria-label="调仓前后权重对比">
       <thead><tr><th>基金</th><th>调仓前</th><th>目标权重</th><th>变化（百分点）</th><th>操作</th></tr></thead>
       <tbody><tr v-for="code in codes" :key="code">
-        <td>{{ fund(code) }}　<small>{{ code }}</small>
+        <td data-label="基金">{{ fund(code) }}　<small>{{ code }}</small>
           <span v-if="!original[code]" class="tag">新增</span>
           <span v-else-if="!(code in inputs)" class="tag neutral">移除</span>
         </td>
-        <td>{{ percent(original[code] || 0) }}%</td>
-        <td>
+        <td data-label="调仓前">{{ percent(original[code] || 0) }}%</td>
+        <td data-label="目标权重">
           <input v-if="code in inputs" v-model.trim="inputs[code]" inputmode="decimal" :disabled="busy"
             :aria-label="code + ' 目标权重'" placeholder="请输入" maxlength="12">
           <span v-else>0</span> %
         </td>
-        <td>{{ change(code) }}</td>
-        <td>
+        <td data-label="变化（百分点）">{{ change(code) }}</td>
+        <td data-label="操作">
           <button v-if="code in inputs" :disabled="busy" @click="delete inputs[code]">移除</button>
           <button v-else :disabled="busy" @click="inputs[code] = percent(original[code])">恢复</button>
         </td>
@@ -169,7 +171,21 @@ async function confirmPlan() {
       <p>{{ candidates.length }} 户待调整，{{ preview.rows.length - candidates.length }} 户已达标。
         <span v-if="preview.excluded.length">持仓不匹配，已排除 {{ preview.excluded.join('、') }}。</span>
       </p>
-      <div v-if="preview.rows.length" class="scroll"><table aria-label="账户持仓对比">
+      <template v-if="mobile">
+        <table v-for="row in preview.rows" :key="row.account" class="position-comparison">
+          <caption>财富账号 {{ row.account }}</caption>
+          <thead><tr><th>资产</th><th>调仓前</th><th>预计调仓后</th></tr></thead>
+          <tbody>
+            <tr><td>现金</td><td>{{ money.format(row.cash) }}</td><td class="after">0.00</td></tr>
+            <tr v-for="code in codes" :key="code">
+              <td>{{ fund(code) }}</td>
+              <td>{{ money.format(row.before[code] || 0) }}</td>
+              <td class="after">{{ money.format(row.after[code] || 0) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+      <div v-else-if="preview.rows.length" class="scroll"><table aria-label="账户持仓对比">
         <thead><tr><th>财富账号</th><th>配置</th><th>现金</th><th v-for="code in codes" :key="code">{{ fund(code) }}</th></tr></thead>
         <tbody v-for="row in preview.rows" :key="row.account">
           <tr><td rowspan="2">{{ row.account }}</td><td>调仓前</td><td>{{ money.format(row.cash) }}</td>
@@ -179,10 +195,10 @@ async function confirmPlan() {
         </tbody>
       </table></div>
       <h2>交易指令 · {{ details.length }} 笔</h2>
-      <div v-if="details.length" class="scroll"><table aria-label="交易指令">
+      <div v-if="details.length" class="scroll"><table class="record-table" aria-label="交易指令">
         <thead><tr><th>财富账号</th><th>调出</th><th>调入</th><th>转换金额（元）</th></tr></thead>
         <tbody><tr v-for="(leg, i) in details" :key="i">
-          <td>{{ leg.account }}</td><td>{{ fund(leg.source) }}</td><td>{{ fund(leg.target) }}</td><td>{{ money.format(leg.amount) }}</td>
+          <td data-label="财富账号">{{ leg.account }}</td><td data-label="调出">{{ fund(leg.source) }}</td><td data-label="调入">{{ fund(leg.target) }}</td><td data-label="转换金额（元）">{{ money.format(leg.amount) }}</td>
         </tr></tbody>
       </table></div>
       <p v-else>没有匹配且需要调仓的账户。</p>
@@ -211,6 +227,12 @@ input:focus { outline: 2px solid var(--blue) }
 .summary .el-button { margin-left: auto }
 .submission-info { flex: 1; min-width: 200px }
 @media(max-width:780px){
+  .editor-head h2 { flex-basis:100%; margin-bottom:0 }
+  .editor-head { justify-content:space-between; gap:4px }
+  .position-comparison { table-layout:fixed; white-space:normal; overflow-wrap:anywhere }
+  .position-comparison caption { text-align:left; margin:12px 0 6px; font-weight:600 }
+  .position-comparison :is(th,td) { padding:6px; text-align:right }
+  .position-comparison tr > :first-child { text-align:left }
   .editor-head .el-select { width: 100% }
   .submission-info { min-width: 0; flex-basis: 100% }
   .summary .el-button { margin-left: 0; width: 100% }
