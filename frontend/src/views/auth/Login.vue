@@ -60,9 +60,54 @@ async function submit() {
         <label>密码<ElInput v-model="password" :prefix-icon="Lock" type="password" show-password autocomplete="current-password" placeholder="请输入密码"/></label>
         <div v-if="error" role="alert">{{ error }}</div>
         <ElButton native-type="submit" type="primary" :disabled="!username.trim() || !password" :loading="busy">登录系统</ElButton>
-        <small v-if="local">本机测试　投顾 tg　交易员 jy<br>共用密码 123456</small>
+        <div v-if="local" class="demo">
+          <small>本机测试 · 共用密码 123456</small>
+          <div>
+            <button type="button" :aria-pressed="username === 'tg'" @click="username = 'tg'">投顾 tg</button>
+            <button type="button" :aria-pressed="username === 'jy'" @click="username = 'jy'">交易员 jy</button>
+          </div>
+        </div>
       </form>
     </div>
     <footer>东北大学软件学院　 ·　 教学模拟环境　 ·　 不涉及真实交易</footer>
   </div>
 </template>
+
+<style scoped>
+.login-page {
+  min-height:100dvh; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto;
+  background:radial-gradient(ellipse at 4% 100%, #0a5269, transparent 54%),
+             linear-gradient(115deg,#0b1b36,#10305c);
+}
+.brand { padding:30px 6% }
+.brand span { font-size:15px; color:#c2d4ec; border-left:1px solid #ffffff45; padding-left:16px; margin-left:6px; font-weight:400 }
+.login-body { min-width:0; display:flex; align-items:center; justify-content:space-between; margin:auto; width:min(86%,1140px); gap:7%; padding-block:26px }
+.art { width:min(53%,590px); color:white }
+.art small { color:#75e6d6; letter-spacing:3px }
+.art h1 { font-size:clamp(32px,4vw,56px); letter-spacing:4px; margin:10px 0 }
+.art p { color:#cedef2; font-size:16px; letter-spacing:1px }
+.art svg { width:100%; margin:34px 0 0 }
+.login { grid-template-columns:minmax(0,1fr); background:white; width:410px; max-width:100%; display:grid; gap:20px; padding:36px 40px; border-radius:18px; box-shadow:0 24px 72px #04193944 }
+.login h2 { font-size:24px; margin:0 0 4px }
+.login .el-input { height:46px; margin-top:8px }
+.login .el-button { height:46px; font-size:16px }
+.login .is-disabled { opacity:1; background:#e1eafd; border-color:transparent; color:#4b6182 }
+.demo { border-top:1px solid var(--line); padding-top:16px }
+.demo div { display:flex; gap:12px; margin-top:10px }
+.demo button { flex:1; padding:8px; background:#f2f6fc; border-radius:7px; color:#405571 }
+.demo button:active { opacity:.8 }
+.demo button:hover,.demo button[aria-pressed=true] { color:var(--blue); background:#e9f0ff; box-shadow:inset 0 0 0 1px #b8ceff }
+footer { padding:26px 10px; color:#b5c9df; text-align:center }
+@media(max-width:780px) {
+  .brand { padding:22px 18px; font-size:19px; gap:8px }
+  .brand span { font-size:13px; padding-left:12px }
+  .login-body { width:100%; flex-direction:column; padding:24px 18px; gap:24px }
+  .art { width:min(100%,410px) }
+  .art h1 { margin:0; font-size:28px }
+  .art small,.art p,.art svg { display:none }
+  .login { padding:26px 22px; gap:16px }
+  .login h2 { font-size:20px }
+  .demo button { min-height:44px }
+  footer { font-size:12px; text-wrap:balance }
+}
+</style>

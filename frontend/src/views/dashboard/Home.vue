@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
+import DemoResetButton from '../../components/DemoResetButton.vue'
 import { api, session, type Workspace } from '../../api/trade'
 import { entries } from '../../router'
 import { useHealth } from '../../stores/health'
@@ -22,37 +23,18 @@ async function load(){
   }
 }
 
-async function resetDemo() {
-  if (!data.value || resetting.value) return
-  const latestOrderId = data.value.orders[0]?.id ?? 0
-  const confirmed = await ElMessageBox.confirm(
-    '将清空全部调仓计划、交易单、交割、差错重发、快照和操作记录，恢复初始基金、组合及账户 101～104 的现金和持仓。登录账号和角色保留。此操作无法撤销。',
-    '重置教学数据',
-    { type: 'warning', confirmButtonText: '确认重置', cancelButtonText: '取消',
-      confirmButtonClass: 'el-button--danger', closeOnClickModal: false },
-  ).catch(() => false)
-  if (!confirmed) return
-  resetting.value = true
-  notice.value = ''
-  error.value = ''
-  try {
-    notice.value = await api<string>('demo/reset', { confirmation: 'RESET_DEMO', latestOrderId })
-    data.value = undefined
-    await load()
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    resetting.value = false
-  }
+function afterReset(message: string) {
+  notice.value = message
+  data.value = undefined
+  void load()
 }
 onMounted(load)
 </script>
 <template>
   <div class="bar">
     <h2>{{ session?.role==='advisor'?'投顾':'交易员' }}工作台</h2>
-    <button :disabled="resetting" @click="load">刷新数据</button>
-    <button v-if="session?.role === 'advisor' && data?.demoResetAvailable" class="reset"
-            :disabled="resetting" @click="resetDemo">{{ resetting ? '重置中…' : '重置教学数据' }}</button>
+    <button :disabled="resetting" @click="load"><Refresh aria-hidden="true"/>刷新数据</button>
+    <DemoResetButton v-model="resetting" :workspace="data" @reset="afterReset" @error="error = $event; notice = ''"/>
   </div>
   <p v-if="notice" role="status">{{ notice }}</p>
   <p role="alert" v-if="error">{{error}}</p>
@@ -71,6 +53,5 @@ onMounted(load)
 
 <style scoped>
 .bar { flex-wrap: wrap; gap: 8px 12px; }
-.bar .reset { margin-left: 0; color: #b4392b; }
 [role="status"] { color: #08765f; }
 </style>

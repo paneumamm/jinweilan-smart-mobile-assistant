@@ -6,10 +6,13 @@ import { api, session, type Workspace, type Item } from '../api/trade'
 import ManualRebalance from './portfolio/ManualRebalance.vue'
 import PortfolioCatalog from './portfolio/PortfolioCatalog.vue'
 import PortfolioOverview from './portfolio/PortfolioOverview.vue'
+import { Refresh } from '@element-plus/icons-vue'
+import DemoResetButton from '../components/DemoResetButton.vue'
 
 const route = useRoute()
 const data = ref<Workspace>()
 const busy = ref(false)
+const resetting = ref(false)
 const error = ref('')
 const note = ref('')
 const portfolio = computed(() => data.value?.portfolios.find(p => String(p.id) === route.query.portfolio))
@@ -60,6 +63,12 @@ const order = (id:number)=>data.value?.orders.find(o=>o.id===id)
 const alternatives = (i:Item)=>data.value?.funds.filter(f=>f.category===data.value?.funds.find(t=>t.code===i.target_code)?.category
   && f.code!==i.target_code && f.code!==i.source_code)
 const time = (text:string)=>new Date(text).toLocaleString('zh-CN',{hour12:false})
+function afterReset(message: string) {
+  note.value = message
+  data.value = undefined
+  void refresh()
+}
+
 async function refresh() {
   if (!session.value) return
   error.value=''
@@ -117,11 +126,13 @@ async function reject(id:number) {
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor?'投顾':'交易员' }}视图</span>
-      <button v-if="!editing" @click="note='';refresh()" :disabled="busy">刷新</button>
+      <button v-if="!editing" @click="note='';refresh()" :disabled="busy || resetting"><Refresh aria-hidden="true"/>刷新</button>
+      <DemoResetButton v-if="batch && !portfolio" v-model="resetting" :workspace="data" :disabled="busy"
+                       @reset="afterReset" @error="error = $event; note = ''"/>
     </div>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <ElAlert v-if="note" :title="note" type="success" @close="note=''">
-      <RouterLink v-if="batch && advisor" to="/trade-order">查看交易单</RouterLink>
+      <RouterLink v-if="batch && advisor && portfolio" to="/trade-order">查看交易单</RouterLink>
     </ElAlert>
     <PortfolioCatalog v-if="data && batch && !portfolio" :data="data"/>
     <ManualRebalance :key="route.fullPath + JSON.stringify(selected[0]?.snapshot.weights)" v-else-if="data && batch && portfolio && advisor && editing && selected[0]"

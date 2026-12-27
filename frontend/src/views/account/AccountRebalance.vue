@@ -424,7 +424,7 @@ onBeforeUnmount(stopPolling)
                 <td data-label="偏差金额（元）" :class="deviationClass(row.deviationAmount)">{{ signedMoney(row.deviationAmount) }}</td>
                 <td data-label="偏差占比" :class="deviationClass(row.deviationWeight)">{{ signedPercent(row.deviationWeight) }}</td>
                 <td data-label="状态">
-                  <span class="tag" :class="{ neutral: row.status === 'BALANCED' }">
+                  <span class="tag" :class="{ neutral: row.status === 'BALANCED', 'status-fail': row.status === 'OVER' || row.status === 'EXTRA' }">
                     {{ statusLabel[row.status] ?? row.status }}
                   </span>
                 </td>
@@ -520,7 +520,7 @@ onBeforeUnmount(stopPolling)
   </div>
 </template>
 <style scoped>
-.target-editor { border: 1px solid var(--line); padding: 14px; margin: 12px 0; background: #fff }
+.target-editor { border-radius:10px; border: 1px solid var(--line); padding: 14px; margin: 12px 0; background: #fff }
 .mode-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
 .mode-tools :deep(.el-button + .el-button) { margin-left: 0 }
 .mode-tools :deep(.el-select) { width: min(100%, 300px) }
@@ -539,6 +539,9 @@ onBeforeUnmount(stopPolling)
   .account-rebalance .bar button { margin-left: auto }
 }
 @media (max-width: 780px) {
+  .mode-tools:first-child .muted { width:100% }
+  .mode-tools:first-child .el-button { flex:1; min-height:44px; padding-inline:4px; font-size:13px }
+  .target-editor { padding:6px 10px }
   .jump-preview { display:block; min-height:44px }
   .account-rebalance .metrics > :last-child { flex-wrap:wrap; padding-block:2px; gap:6px }
   .account-rebalance :deep(.bar) { padding: 8px 0; gap: 6px 12px }
