@@ -122,19 +122,19 @@ async function reject(id:number) {
 }
 </script>
 <template>
-  <div class="trading">
+  <div class="trading" :inert="resetting">
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor?'投顾':'交易员' }}视图</span>
       <button v-if="!editing" @click="note='';refresh()" :disabled="busy || resetting"><Refresh aria-hidden="true"/>刷新</button>
-      <DemoResetButton v-if="batch && !portfolio" v-model="resetting" :workspace="data" :disabled="busy"
+      <DemoResetButton v-if="batch && !editing" v-model="resetting" :workspace="data" :disabled="busy"
                        @reset="afterReset" @error="error = $event; note = ''"/>
     </div>
     <ElAlert v-if="error" :title="error" type="error" @close="error=''"/>
     <ElAlert v-if="note" :title="note" type="success" @close="note=''">
-      <RouterLink v-if="batch && advisor && portfolio" to="/trade-order">查看交易单</RouterLink>
+      <RouterLink v-if="batch && advisor && portfolio && data?.orders.length" to="/trade-order">查看交易单</RouterLink>
     </ElAlert>
-    <PortfolioCatalog v-if="data && batch && !portfolio" :data="data"/>
+    <PortfolioCatalog v-if="data && batch && !portfolio" :data="data" @imported="refresh"/>
     <ManualRebalance :key="route.fullPath + JSON.stringify(selected[0]?.snapshot.weights)" v-else-if="data && batch && portfolio && advisor && editing && selected[0]"
       :portfolio="portfolio.id" :name="portfolio.name" :original="selected[0].snapshot.weights"
       :funds="data.funds" :pending="pending" :refreshing="busy" @refresh="refresh" @close="editing = false" @created="created"/>
@@ -187,8 +187,9 @@ async function reject(id:number) {
           </table></div>
         </template>
         <h2>调仓明细预览</h2>
+        <p class="muted">预计调入份额按每笔调整金额除以调入基金的参考净值计算。</p>
         <div class="scroll"><table class="record-table">
-          <thead><tr><th>财富账号</th><th>账户名称</th><th>实际持仓（元）</th><th>拟调出 → 拟调入</th><th>调整金额（元）</th><th>账户状态</th></tr></thead>
+          <thead><tr><th>财富账号</th><th>账户名称</th><th>实际持仓（元）</th><th>拟调出 → 拟调入</th><th>调整金额（元）</th><th>调入净值（元）</th><th>预计调入份额</th><th>账户状态</th></tr></thead>
           <tbody>
             <tr v-for="a in visibleAccounts" :key="a.id">
               <td data-label="财富账号">{{a.id}}</td><td data-label="账户名称">{{a.name}}</td>
@@ -196,8 +197,13 @@ async function reject(id:number) {
               <template v-if="a.preview.length&&(!batch||a.matches)">
                 <td data-label="拟调出 → 拟调入"><div v-for="(l,i) in a.preview" :key="i">{{fund(l.source)}} → {{fund(l.target)}}</div></td>
                 <td data-label="调整金额（元）"><div v-for="(l,i) in a.preview" :key="i">{{money(l.amount)}}</div></td>
+                <td data-label="调入净值（元）"><div v-for="(l,i) in a.preview" :key="i">{{ l.referenceNetValue?.toFixed(4) ?? '—' }}</div></td>
+                <td data-label="预计调入份额"><div v-for="(l,i) in a.preview" :key="i">{{ l.quantity?.toFixed(4) ?? '—' }}</div></td>
               </template>
-              <template v-else><td data-label="拟调出 → 拟调入">—</td><td data-label="调整金额（元）">—</td></template>
+              <template v-else>
+                <td data-label="拟调出 → 拟调入">—</td><td data-label="调整金额（元）">—</td>
+                <td data-label="调入净值（元）">—</td><td data-label="预计调入份额">—</td>
+              </template>
               <td data-label="账户状态"><span class="tag" :class="batch&&!a.matches ? 'neutral' : a.preview.length ? 'status-pending' : 'status-success'">{{batch&&!a.matches?'不匹配 · 已排除':a.preview.length?'待调整':'已达标'}}</span>
                 <div v-if="batch && pending.includes(a.id)" class="muted"><RouterLink :to="{ path: '/trade-order', query: { status: 'PENDING', accountId: a.id } }">有待处理交易单</RouterLink></div>
               </td>

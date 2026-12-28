@@ -3,7 +3,6 @@ package com.jinweilan.trade.modules.portfolio_rebalance;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jinweilan.trade.modules.account.Accounts;
-import com.jinweilan.trade.modules.order.Leg;
 import com.jinweilan.trade.modules.order.Orders;
 import com.jinweilan.trade.modules.order.RebalanceSnapshots;
 import com.jinweilan.trade.modules.portfolio.Portfolios;
@@ -21,7 +20,7 @@ import static com.jinweilan.trade.common.Conflict.require;
 @Service
 public class ManualPlans {
     public record Row(int account, BigDecimal cash, Map<String,BigDecimal> before,
-                      Map<String,BigDecimal> after, List<Leg> trades) {}
+                      Map<String,BigDecimal> after, List<TradePreview> trades) {}
     public record Preview(List<Row> rows, List<Integer> excluded, String previewHash) {}
 
     private final Accounts accounts;
@@ -77,8 +76,11 @@ public class ManualPlans {
         var original = normalized(draft.original());
         require(target.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .compareTo(BigDecimal.ONE) == 0, "目标权重合计必须为 100%");
-        var codes = new HashSet<>(db.queryForList("SELECT code FROM fund", String.class));
-        require(codes.containsAll(target.keySet()), "目标中含有基金池以外的基金");
+        var prices = new HashMap<String, BigDecimal>();
+        db.query("SELECT code, net_value FROM fund", rs -> {
+            prices.put(rs.getString("code"), rs.getBigDecimal("net_value"));
+        });
+        require(prices.keySet().containsAll(target.keySet()), "目标中含有基金池以外的基金");
         List<Row> rows = new ArrayList<>();
         List<Integer> excluded = new ArrayList<>();
         for (int id : ids) {
@@ -91,7 +93,8 @@ public class ManualPlans {
             }
             var proposed = new Allocation(id, current.cash(), current.holdings(), target);
             rows.add(new Row(id, current.cash(), current.holdings(),
-                    proposed.targetAmounts(), proposed.trades()));
+                    proposed.targetAmounts(), proposed.trades().stream()
+                            .map(leg -> TradePreview.from(leg, prices)).toList()));
         }
         var hash = fingerprint(List.of(draft.portfolio(), original, target, rows, excluded));
         return new Preview(rows, excluded, hash);
@@ -130,7 +133,8 @@ public class ManualPlans {
                 """, plan, preview.previewHash(), original, target);
         List<Long> result = new ArrayList<>();
         for (Row row : candidates) {
-            long order = orders.create(row.account(), plan, "REBALANCE", row.trades(), actor);
+            var legs = row.trades().stream().map(TradePreview::toLeg).toList();
+            long order = orders.create(row.account(), plan, "REBALANCE", legs, actor);
             snapshots.save(order, new Allocation(row.account(), row.cash(), row.before(), draft.weights()));
             result.add(order);
         }

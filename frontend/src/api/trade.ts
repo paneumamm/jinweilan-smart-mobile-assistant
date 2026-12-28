@@ -16,7 +16,26 @@ export class ApiError extends Error {
     this.kind = kind
   }
 }
-export interface Leg { source:string|null; target:string; amount:number }
+export interface Leg {
+  source:string|null
+  target:string
+  amount:number
+  referenceNetValue?:number|null
+  quantity?:number|null
+}
+export interface FundQuote {
+  code: string
+  name: string
+  category: string
+  net_value?: number | null
+  net_value_date?: string | null
+  navHistory?: { date: string; value: number }[]
+  dailyChangePct?: number | null
+  risk_level?: string
+  status?: string
+  subscription_status?: string
+  redemption_status?: string
+}
 export interface Account {
   id:number; name:string; portfolio_id:number; matches:boolean; preview:Leg[]
   snapshot:{ cash:number; holdings:Record<string,number>; weights:Record<string,number> }
@@ -28,7 +47,7 @@ export interface Item {
 export interface Workspace {
   demoResetAvailable: boolean
   accounts:Account[]
-  funds:{code:string; name:string; category:string; risk_level?:string; status?:string; subscription_status?:string; redemption_status?:string}[]
+  funds:FundQuote[]
   portfolios:{id:number; name:string}[]
   orders:{id:number; account_id:number; kind:string; scope:string; status:string; rejection:string; created_at:string}[]
   items:Item[]

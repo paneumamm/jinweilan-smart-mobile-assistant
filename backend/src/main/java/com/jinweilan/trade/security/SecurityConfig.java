@@ -51,7 +51,8 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.POST, "/api/login").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/workspace","/api/settlements","/api/settlements/**","/api/corrections","/api/corrections/**").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.POST, "/api/plans","/api/corrections",
-                            "/api/portfolio-plans/preview", "/api/portfolio-plans").hasAuthority("SCOPE_advisor");
+                            "/api/portfolio-plans/preview", "/api/portfolio-plans", "/api/fund-nav/import").hasAuthority("SCOPE_advisor");
+                    auth.requestMatchers(HttpMethod.GET, "/api/fund-nav", "/api/fund-nav/history").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*", "/api/orders/*/logs",
                             "/api/orders/*/rebalance-result").hasAnyAuthority("SCOPE_advisor","SCOPE_trader");
                     auth.requestMatchers(HttpMethod.GET, "/api/account-rebalances/*/preview",

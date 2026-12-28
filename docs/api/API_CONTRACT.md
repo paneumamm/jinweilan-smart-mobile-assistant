@@ -376,3 +376,21 @@ B/C 制单调用 `createPlanOrders`、PR #4账户→订单锁序均保持；D共
 
 `GET /api/workspace` 返回 `demoResetAvailable`，仅在 dev 且非 prod 时为 true。投顾通过 `POST /api/demo/reset` 提交 `{"confirmation":"RESET_DEMO","latestOrderId":11}`，编号取工作台最新交易单 ID，空列表取 0。确认缺失返回 400，新单出现返回 409。匿名访问返回 401，交易员或非教学环境返回 403。成功后重新读取工作台。
 > 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-26 15:57:24 +08:00
+
+### 教学净值走势和预计份额
+
+GET /api/workspace 的 funds[] 新增 navHistory（按日期升序的 date、value，含当前净值，最多 7 点）和 dailyChangePct（百分数，保留两位，历史不足为 null）。账户 preview 和 POST /api/portfolio-plans/preview 的交易指令新增 referenceNetValue（调入净值）及 quantity（金额除以调入净值，四舍五入到 4 位，净值不可用时为 null）。
+
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-28 09:09:49 +08:00
+
+### 按日期导入基金净值
+
+投顾 POST /api/fund-nav/import 接收 {"rows":[{"code":"F01","date":"2026-12-21","value":"1.2400"}],"overwrite":false}，每批 1 至 2000 行，净值为正，最多 8 位整数和 4 位小数。返回 added、changed、unchanged。重复键、未知基金或未授权覆盖返回 409，整批回滚。投顾和交易员 GET /api/fund-nav?date=2026-12-21 仅返回当天有净值的基金及截至当天最近 7 个净值日，其他属性为当前基金资料。
+
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-28 09:22:45 +08:00
+
+### 基金详情时间筛选
+
+投顾和交易员可调用 GET /api/fund-nav/history?code=F01&start=2026-12-01&end=2026-12-28。含起止日，返回按日期升序的 date、value、daily、total。daily 与前一净值日比较，缺少前值时为 null。total 相对区间首笔。涨跌以百分数计，保留两位。空区间返回空数组。
+
+> 修改者签名：Codex（受用户委托）　|　修改时间：2026-12-28 09:34:46 +08:00

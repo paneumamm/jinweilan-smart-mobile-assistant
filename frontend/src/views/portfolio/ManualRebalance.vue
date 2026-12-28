@@ -196,9 +196,11 @@ async function confirmPlan() {
       </table></div>
       <h2>交易指令 · {{ details.length }} 笔</h2>
       <div v-if="details.length" class="scroll"><table class="record-table" aria-label="交易指令">
-        <thead><tr><th>财富账号</th><th>调出</th><th>调入</th><th>转换金额（元）</th></tr></thead>
+        <thead><tr><th>财富账号</th><th>调出</th><th>调入</th><th>转换金额（元）</th><th>调入净值（元）</th><th>预计调入份额</th></tr></thead>
         <tbody><tr v-for="(leg, i) in details" :key="i">
           <td data-label="财富账号">{{ leg.account }}</td><td data-label="调出">{{ fund(leg.source) }}</td><td data-label="调入">{{ fund(leg.target) }}</td><td data-label="转换金额（元）">{{ money.format(leg.amount) }}</td>
+          <td data-label="调入净值（元）">{{ leg.referenceNetValue?.toFixed(4) ?? '—' }}</td>
+          <td data-label="预计调入份额">{{ leg.quantity?.toFixed(4) ?? '—' }}</td>
         </tr></tbody>
       </table></div>
       <p v-else>没有匹配且需要调仓的账户。</p>

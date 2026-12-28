@@ -11,6 +11,7 @@ INSERT INTO fund(code,name,category,risk_level,net_value,net_value_date,subscrip
 ('F08','教学货币','货币','R1',1.0000,'2026-12-18','SUSPENDED','OPEN','ACTIVE'),
 ('F09','教学封闭','另类','R5',0.9876,'2026-12-18','CLOSED','CLOSED','INACTIVE')
 ON DUPLICATE KEY UPDATE
-name=VALUES(name),category=VALUES(category),risk_level=VALUES(risk_level),net_value=VALUES(net_value),
-net_value_date=VALUES(net_value_date),subscription_status=VALUES(subscription_status),
+name=VALUES(name),category=VALUES(category),risk_level=VALUES(risk_level),
+net_value=IF(fund.net_value_date IS NULL,VALUES(net_value),fund.net_value),
+net_value_date=COALESCE(fund.net_value_date,VALUES(net_value_date)),subscription_status=VALUES(subscription_status),
 redemption_status=VALUES(redemption_status),status=VALUES(status);

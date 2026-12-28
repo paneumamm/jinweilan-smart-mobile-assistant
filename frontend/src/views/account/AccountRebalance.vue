@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElAlert, ElButton, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { api, session, type Workspace } from '../../api/trade'
+import DemoResetButton from '../../components/DemoResetButton.vue'
 import {
   accountOrders,
   previewAccount,
@@ -32,6 +33,7 @@ const preview = computed(() => mode.value === 'custom' && customPreview.value
   ? customPreview.value.preview : standardPreview.value)
 const orders = ref<AccountOrder[]>([])
 const busy = ref(false)
+const resetting = ref(false)
 const error = ref('')
 const note = ref('')
 const requestId = ref('')
@@ -200,7 +202,7 @@ function schedulePolling() {
   const pending = standardPreview.value?.hasPendingOrder || orders.value.some(o => o.status === 'PENDING')
   if (!session.value || !accountId.value || !pending) return
   pollTimer = setTimeout(() => {
-    if (busy.value || !session.value) {
+    if (busy.value || resetting.value || !session.value) {
       schedulePolling()
       return
     }
@@ -234,12 +236,7 @@ async function refresh() {
   }
 }
 
-async function onAccountChange() {
-  if (busy.value) return
-  stopPolling()
-  busy.value = true
-  error.value = ''
-  note.value = ''
+function clearAccountData() {
   standardPreview.value = undefined
   mode.value = 'standard'
   inputs.value = {}
@@ -247,6 +244,22 @@ async function onAccountChange() {
   customHistory.value = []
   orders.value = []
   updatedAt.value = ''
+}
+
+function afterReset(message: string) {
+  workspace.value = undefined
+  clearAccountData()
+  note.value = message
+  void refresh()
+}
+
+async function onAccountChange() {
+  if (busy.value) return
+  stopPolling()
+  busy.value = true
+  error.value = ''
+  note.value = ''
+  clearAccountData()
   try {
     await loadAccountData()
   } catch (e) {
@@ -301,12 +314,14 @@ onMounted(refresh)
 onBeforeUnmount(stopPolling)
 </script>
 <template>
-  <div class="account-rebalance" :aria-busy="busy">
+  <div class="account-rebalance" :aria-busy="busy || resetting" :inert="resetting">
     <div class="bar">
       <h2>{{ route.meta.title }}</h2>
       <span class="muted">{{ advisor ? '投顾' : '交易员' }}视图</span>
       <span class="muted">最近刷新：{{ updatedAt || '—' }}</span>
-      <button :disabled="busy" @click="refresh">{{ busy ? '刷新中…' : '刷新' }}</button>
+      <button :disabled="busy || resetting" @click="refresh">{{ busy ? '刷新中…' : '刷新' }}</button>
+      <DemoResetButton v-model="resetting" :workspace="workspace" :disabled="busy"
+                       @reset="afterReset" @error="error = $event; note = ''"/>
     </div>
     <div class="alerts" aria-live="polite">
       <ElAlert v-if="error" :title="error" type="error" @close="error = ''" />

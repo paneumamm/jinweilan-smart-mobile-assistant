@@ -11,7 +11,7 @@ async function resetDemo() {
   if (!props.workspace || props.disabled || resetting.value) return
   const latestOrderId = props.workspace.orders[0]?.id ?? 0
   const confirmed = await ElMessageBox.confirm(
-    '将清空全部调仓计划、交易单、交割、差错重发、快照和操作记录，恢复初始基金、组合及账户 101～104 的现金和持仓。登录账号和角色保留。此操作无法撤销。',
+    '将清空导入的基金净值、全部调仓计划、交易单、交割、差错重发、快照和操作记录，恢复初始基金、组合及账户 101～104 的现金和持仓。登录账号和角色保留。此操作无法撤销。',
     '重置教学数据',
     { type: 'warning', confirmButtonText: '确认重置', cancelButtonText: '取消',
       confirmButtonClass: 'el-button--danger', closeOnClickModal: false },
