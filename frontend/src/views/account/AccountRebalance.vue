@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElAlert, ElButton, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { api, session, type Workspace } from '../../api/trade'
+import AccountHealth from './AccountHealth.vue'
 import DemoResetButton from '../../components/DemoResetButton.vue'
 import {
   accountOrders,
@@ -52,13 +53,16 @@ const portfolioName = computed(
 )
 const needsCustomPreview = computed(() => mode.value === 'custom' && !customPreview.value)
 const canConfirm = computed(() => !!preview.value?.executable && !needsCustomPreview.value)
+// 无差异是预览接口给出的正常结束提示，其他校验仍按原逻辑处理。
+const balanced = computed(() => preview.value?.issues.length === 1 &&
+  preview.value.issues[0] === '当前持仓与目标配置无差异，无需调仓')
 const confirmLabel = computed(() => {
   if (needsCustomPreview.value) return '请先预览自定义方案'
   const current = preview.value
   if (!current) return '暂不可制单'
   if (current.executable) return `确认生成交易单（${current.trades.length} 笔）`
   if (current.hasPendingOrder) return '有待处理交易单'
-  if (current.issues.length) return '校验未通过'
+  if (current.issues.length && !balanced.value) return '校验未通过'
   return '无需调仓'
 })
 
@@ -396,15 +400,17 @@ onBeforeUnmount(stopPolling)
           <div>现金占比<strong>{{ percent(preview.cashWeight) }}</strong></div>
           <div>调仓类型<strong>{{ kindLabel[preview.kind] ?? preview.kind }}</strong></div>
           <div>校验结果
-            <strong>{{ needsCustomPreview ? '请先预览' : preview.executable ? '可制单' : preview.hasPendingOrder ? '有待处理单' : '不可制单' }}</strong>
+            <strong>{{ needsCustomPreview ? '请先预览' : preview.executable ? '可制单' : preview.hasPendingOrder ? '有待处理单' : balanced ? '无需调仓' : '不可制单' }}</strong>
             <button v-if="advisor && canConfirm" class="jump-preview" @click="jumpToInstructions">查看指令 ↓</button>
           </div>
         </div>
+        <AccountHealth :key="accountId" :balanced="balanced" :preview="preview" :funds="workspace.funds"
+                       :custom="mode === 'custom'" :draft="needsCustomPreview" @instructions="jumpToInstructions"/>
         <p class="muted">
           标准组合匹配：{{ preview.matches ? '持仓集合一致' : '持仓集合不一致（单户调仓不要求一致）' }}；
           {{ needsCustomPreview ? '标准配置预计现金' : '预计调仓后现金' }}：¥ {{ money(preview.targetCash) }}
         </p>
-        <ElAlert v-if="preview.issues.length" type="warning" :closable="false" :title="needsCustomPreview ? '标准配置参考校验' : '调仓校验未通过'">
+        <ElAlert v-if="preview.issues.length && !balanced" type="warning" :closable="false" :title="needsCustomPreview ? '标准配置参考校验' : '调仓校验未通过'">
           <ul class="issues">
             <li v-for="(issue, index) in preview.issues" :key="index">{{ issue }}</li>
           </ul>

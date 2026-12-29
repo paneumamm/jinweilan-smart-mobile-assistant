@@ -6,10 +6,11 @@ import {
   ElAlert, ElButton, ElDescriptions, ElDescriptionsItem, ElDialog, ElInput,
   ElOption, ElPagination, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
 } from 'element-plus'
-import { api, session } from '../api/trade'
+import { rankAlternatives } from './alternativeMatch'
+import { api, session, type Workspace } from '../api/trade'
 import {
   getCorrection, listAlternatives, listCorrections, listFailedSettlements,
-  resendCorrection, type AlternativeFund, type CorrectionRow,
+  resendCorrection, type CorrectionRow,
 } from '../api/correction'
 import { getSettlement, type SettlementRow } from '../api/settlement'
 
@@ -40,7 +41,10 @@ const hLoading = ref(false)
 
 const planVisible = ref(false)
 const selected = ref<SettlementRow | null>(null)
-const alternatives = ref<AlternativeFund[]>([])
+const matching = ref(false)
+const result = ref<ReturnType<typeof rankAlternatives>>({ options:[], reason:'' })
+const originalRisk = ref('')
+let matchRequest = 0
 const target = ref('')
 const pending = ref(false)
 
@@ -148,19 +152,31 @@ async function openPlan(row: SettlementRow) {
   error.value = ''
   note.value = ''
   target.value = ''
-  alternatives.value = []
+  const seq = ++matchRequest
+  result.value = { options:[], reason:'' }
+  originalRisk.value = ''
+  matching.value = true
   selected.value = row
   planVisible.value = true
   try {
-    alternatives.value = await listAlternatives(row.settlementId)
+    const [candidates, data] = await Promise.all([listAlternatives(row.settlementId), api<Workspace>('workspace')])
+    if (seq !== matchRequest) return
+    originalRisk.value = data.funds.find(f => f.code === row.targetCode)?.risk_level ?? '等级未知'
+    const item = data.items.find(i => i.settlement_id === row.settlementId)
+    if (!item || item.new_order_id) {
+      result.value.reason = '交割记录已更新，请关闭方案并刷新列表。'
+      return
+    }
+    result.value = rankAlternatives(row, candidates, data.funds)
   } catch (e) {
-    error.value = (e as Error).message
-    planVisible.value = false
+    if (seq === matchRequest) result.value.reason = '匹配失败，请重新打开方案。' + (e as Error).message
+  } finally {
+    if (seq === matchRequest) matching.value = false
   }
 }
 
 async function submitPlan() {
-  if (!selected.value || !target.value || pending.value) return
+  if (!selected.value || !result.value.options.some(o => o.fund.code === target.value) || pending.value) return
   pending.value = true
   error.value = ''
   note.value = ''
@@ -170,7 +186,8 @@ async function submitPlan() {
     note.value = '已生成重发交易单 #' + orderId + '，等待交易员复核处理。'
     await Promise.all([loadFailed(), loadHistory()])
   } catch (e) {
-    error.value = (e as Error).message
+    target.value = ''
+    result.value = { options:[], reason:(e as Error).message + '。请关闭方案并刷新记录。' }
   } finally {
     pending.value = false
   }
@@ -404,7 +421,7 @@ watch(() => session.value?.token, (token) => {
         </ElTabPane>
       </ElTabs>
 
-      <ElDialog v-model="planVisible" title="差错处理方案" width="720px"
+      <ElDialog v-model="planVisible" title="差错处理方案" width="780px" top="4vh" class="match-dialog"
         :close-on-click-modal="!pending" :close-on-press-escape="!pending" :show-close="!pending">
         <template v-if="selected">
           <ElDescriptions :column="mobile ? 1 : 2" border>
@@ -417,16 +434,27 @@ watch(() => session.value?.token, (token) => {
             <ElDescriptionsItem label="指令金额">{{ money(selected.amount) }} 元</ElDescriptionsItem>
             <ElDescriptionsItem label="成交金额">{{ money(selected.executed) }} 元</ElDescriptionsItem>
           </ElDescriptions>
-          <div class="tools">
-            <label>替代基金
-              <ElSelect v-model="target" placeholder="选择同类基金" style="width: 300px" :disabled="!alternatives.length">
-                <ElOption v-for="f in alternatives" :key="f.code"
-                          :label="f.name + ' · ' + f.code + ' · ' + f.category" :value="f.code"/>
-              </ElSelect>
-            </label>
+          <div class="matching">
+            <h3>替代基金智能匹配 <small>原目标 {{ selected.targetCode }} · {{ originalRisk }}</small></h3>
+            <p v-if="matching" role="status">正在核对基金交易状态与净值…</p>
+            <p v-else-if="result.reason" role="status">{{ result.reason }}</p>
+            <template v-else>
+              <p>共 {{ result.options.length }} 只同类基金可选。先按风险等级差排序，差值相同时优先展示走势更接近的基金。</p>
+              <div class="candidates">
+                <label v-for="(item, index) in result.options" :key="item.fund.code" :class="{chosen:target === item.fund.code}">
+                  <input type="radio" v-model="target" :value="item.fund.code" :disabled="pending" name="alternative">
+                  <span>
+                    <strong>{{ index + 1 }}. {{ item.fund.name }} · {{ item.fund.code }}</strong>
+                    <em v-if="!index && item.gap !== null">{{ result.options.length === 1 ? '同类可选' : '优先匹配' }}</em>
+                    <span>{{ item.fund.category }} · {{ item.fund.risk_level || '等级未知' }} · 可申购 · 单位净值 {{ item.fund.net_value?.toFixed(4) }} 元</span>
+                    <span>{{ item.gap == null ? '风险等级资料不足' : !item.gap ? '风险等级相同' : '风险比原目标' + (item.gap > 0 ? '高' : '低') + Math.abs(item.gap) + '级' }}
+                      · {{ item.trend ? item.trend.days + ' 日平均涨跌差 ' + item.trend.gap.toFixed(2) + ' 个百分点' : '共同净值日不足 3 天，未比较走势' }}</span>
+                  </span>
+                </label>
+              </div>
+              <small>涨跌差按最近 7 个净值日中的共同日期计算。请选择替代基金，确认后生成待复核的新单，保留原失败记录。</small>
+            </template>
           </div>
-          <p v-if="!alternatives.length">当前没有合格的同类替代基金。</p>
-          <p v-else>确认后将生成 CORRECTION 待处理交易单，由交易员复核处理；原始失败记录保留。新单若再次失败，可在“待处理失败交割”继续处理。</p>
         </template>
         <template #footer>
           <ElButton :disabled="pending" @click="planVisible=false">取消</ElButton>
@@ -458,5 +486,17 @@ watch(() => session.value?.token, (token) => {
 </template>
 
 <style scoped>
+:global(.el-dialog.match-dialog) { display:flex; flex-direction:column; max-height:92dvh; margin-bottom:4vh }
+:global(.match-dialog .el-dialog__body) { overflow:auto; padding-right:4px }
+.candidates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0 }
+.candidates label:only-child { grid-column:1/-1 }
+@media(max-width:760px) { .candidates { grid-template-columns:1fr } }
+.matching h3 { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:18px 0 6px; color:var(--ink); font-size:16px }
+.matching p, .matching small { font-size:13px; color:var(--muted); font-weight:400; line-height:1.6; margin:6px 0 }
+.matching label { display:flex; gap:10px; align-items:center; padding:12px; margin:0; border:1px solid var(--line); border-radius:10px; cursor:pointer }
+.matching label:is(:hover,.chosen) { border-color:var(--blue); background:#f3f7ff }
+.matching input { accent-color:var(--blue); flex:none; width:16px; height:16px }
+.matching span span { display:block; font-size:13px; line-height:1.6; margin-top:4px }
+.matching em { display:inline-block; color:#087861; font:normal 12px/1.8 sans-serif; padding:0 7px; background:#def8f1; border-radius:4px; margin-left:8px }
 .pager { display: flex; justify-content: flex-end; margin-top: 16px; }
 </style>

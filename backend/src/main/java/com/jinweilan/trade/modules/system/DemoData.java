@@ -28,7 +28,10 @@ public class DemoData implements ApplicationRunner {
             create("advisor", advisor);
             create("trader", trader);
         }
-        // 已在运行的教学库也要获得 Phase 2 基金字段和新增的暂停/停用状态样例；upsert 可重复执行。
+        syncFunds();
+    }
+
+    private void syncFunds() {
         new ResourceDatabasePopulator(new ClassPathResource("fund-catalog.sql"),
                 new ClassPathResource("demo-nav-history.sql")).execute(db.getDataSource());
     }
@@ -41,8 +44,8 @@ public class DemoData implements ApplicationRunner {
         require(current == latestOrderId, "交易单已变化，请刷新工作台后重新确认");
         // 使用事务内的 DELETE，保留自增编号，防止旧链接指向新单。
         new ResourceDatabasePopulator(new ClassPathResource("reset-demo.sql"),
-                new ClassPathResource("demo.sql"), new ClassPathResource("demo-nav-history.sql"))
-                .execute(db.getDataSource());
+                new ClassPathResource("demo.sql")).execute(db.getDataSource());
+        syncFunds();
     }
 
     private void create(String name, String password) {

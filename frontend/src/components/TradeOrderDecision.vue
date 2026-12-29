@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElButton, ElDialog, ElInput } from 'element-plus'
-import { ApiError, session } from '../api/trade'
+import DuplicateWarning from './DuplicateWarning.vue'
+import { duplicateOrders, type Duplicate } from '../views/trade-order/orderInsights'
+import { ApiError, api, session, type Workspace } from '../api/trade'
 import {
   decideTradeOrder, sourceLabels, statusLabels,
   type OrderScenario, type TradeOrderListVO,
@@ -44,10 +46,36 @@ watch(() => [props.order.id, props.order.status, itemCount.value] as const, () =
   }
 })
 
-function openConfirm() {
+const checking = ref(false)
+const matches = ref<Duplicate[]>([])
+const checkFailed = ref(false)
+const acknowledged = ref(false)
+const needsReview = computed(() => checking.value || ((matches.value.length > 0 || checkFailed.value) && !acknowledged.value))
+let checkId = 0
+async function openConfirm() {
   if (busy.value || !operable.value) return
   scenario.value = 'SUCCESS'
+  const seq = ++checkId
+  const id = props.order.id
+  matches.value = []
+  checkFailed.value = acknowledged.value = false
+  checking.value = true
   confirmVisible.value = true
+  try {
+    const data = await api<Workspace>('workspace')
+    if (seq !== checkId) return
+    if (data.orders.find(o => o.id === id)?.status !== 'PENDING') {
+      confirmVisible.value = false
+      emit('notify', { type:'warning', text:'交易单状态已变化，请重新核对。' })
+      emit('changed')
+      return
+    }
+    matches.value = duplicateOrders(data).get(id) ?? []
+  } catch {
+    if (seq === checkId) checkFailed.value = true
+  } finally {
+    if (seq === checkId) checking.value = false
+  }
 }
 
 function openReject() {
@@ -99,7 +127,7 @@ function failed(e: unknown) {
 }
 
 async function submitOrder() {
-  if (busy.value || !operable.value) return
+  if (needsReview.value || busy.value || !operable.value) return
   if (scenario.value === 'PARTIAL' && itemCount.value < 2) {
     emit('notify', { type: 'error', text: '单明细交易单不能选择部分成功，请在调用网关前调整场景。' })
     return
@@ -158,6 +186,12 @@ async function submitReject() {
         <div><span>明细数量</span><b>{{ itemCount }} 笔</b></div>
         <div><span>模拟场景</span><b>{{ scenario }}</b></div>
       </div>
+      <p v-if="checking">正在检查重复交易…</p>
+      <DuplicateWarning v-if="matches.length" :matches="matches"/>
+      <p v-if="checkFailed" role="alert">重复交易检查暂不可用，请手动核对同一账户的交易记录。</p>
+      <label v-if="matches.length || checkFailed" class="review">
+        <input type="checkbox" v-model="acknowledged" :disabled="busy"> 已核对交易记录，确认继续模拟下单
+      </label>
       <label class="scenario-field">模拟结果
         <select v-model="scenario" aria-label="模拟场景" :disabled="busy">
           <option value="SUCCESS">SUCCESS · 全部成功</option>
@@ -169,7 +203,7 @@ async function submitReject() {
       <p class="dialog-hint">本操作提交模拟下单指令，以服务端返回及刷新后的主单、明细、操作历史为准。重复提交或与他人的操作竞争时只会有一次有效决策；如网络中断或超时，请先核对当前交易单，不要自动重复提交。</p>
       <template #footer>
         <ElButton :disabled="busy" @click="confirmVisible = false">取消</ElButton>
-        <ElButton type="primary" :loading="submitting === 'order'" :disabled="busy" @click="submitOrder">确认下单</ElButton>
+        <ElButton type="primary" :loading="submitting === 'order'" :disabled="busy || needsReview" @click="submitOrder">确认下单</ElButton>
       </template>
     </ElDialog>
 
@@ -202,6 +236,7 @@ async function submitReject() {
 </template>
 
 <style scoped>
+.review { display:block; margin:12px 0; color:#89430c }
 .order-decision{display:inline-flex;align-items:center;gap:2px;margin-left:8px;vertical-align:middle}
 .order-decision :deep(.el-button+.el-button){margin-left:4px}
 .confirm-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;border:1px solid #e3eaf0;background:#f8fbfd;padding:14px 16px;margin-bottom:14px}

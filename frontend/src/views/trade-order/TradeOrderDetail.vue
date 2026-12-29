@@ -4,7 +4,9 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElAlert, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { session } from '../../api/trade'
+import DuplicateWarning from '../../components/DuplicateWarning.vue'
+import { duplicateOrders, timeline } from './orderInsights'
+import { session, api, type Workspace } from '../../api/trade'
 import TradeOrderDecision from '../../components/TradeOrderDecision.vue'
 import RebalanceResultPanel from '../../components/RebalanceResultPanel.vue'
 import {
@@ -32,6 +34,10 @@ const kindLabels: Record<string, string> = { OPEN: '建仓', REBALANCE: '调仓'
 const actionLabels: Record<string, string> = {
   CREATE: '制单', SUCCESS: '成功', PARTIAL: '部分成功', FAIL: '失败', REJECTED: '驳回',
 }
+const snapshot = ref<Workspace>()
+const insightError = ref(false)
+const events = computed(() => snapshot.value && order.value ? timeline(snapshot.value, order.value.id) : [])
+const matches = computed(() => snapshot.value && order.value ? duplicateOrders(snapshot.value).get(order.value.id) : null)
 let orderRequestSeq = 0
 let logsRequestSeq = 0
 
@@ -95,6 +101,8 @@ async function load(id: number, keepNotice = false) {
   if (!keepNotice) decisionNotice.value = null
   error.value = ''
   order.value = null
+  snapshot.value = undefined
+  insightError.value = false
   logs.value = []
   logsTotal.value = 0
   logsError.value = ''
@@ -109,6 +117,11 @@ async function load(id: number, keepNotice = false) {
     if (request !== orderRequestSeq) return
     order.value = detail
     void loadLogs(id, logsPage.value)
+    void api<Workspace>('workspace').then(data => {
+      if (request !== orderRequestSeq) return
+      if (data.orders.find(o => o.id === id)?.status !== detail.status) insightError.value = true
+      else snapshot.value = data
+    }).catch(() => { if (request === orderRequestSeq) insightError.value = true })
   } catch (e) {
     if (request !== orderRequestSeq) return
     error.value = (e as Error).message
@@ -157,6 +170,8 @@ watch(() => route.params.id, raw => {
         </div>
       </div>
 
+      <DuplicateWarning v-if="matches?.length" :matches="matches"/>
+      <div v-if="insightError" class="decision-row">时间轴或重复交易检查暂不可用，数据可能已更新。<button @click="load(order.id)">重新加载</button></div>
       <div v-if="order.status === 'PENDING'" class="decision-row">
         <template v-if="isTrader">
           <span class="muted">核对交易来源、账户、总额与全部明细后，可模拟下单或填写原因整单驳回。</span>
@@ -173,6 +188,16 @@ watch(() => route.params.id, raw => {
         <span v-if="order.status === 'FAIL' || order.status === 'PARTIAL'">失败或部分成功后的替换请由投顾通过差错处理入口按交割记录重新提交。</span>
       </div>
 
+      <section v-if="events.length" class="lifecycle">
+        <h3>交易生命周期 <small>按记录时间排列</small></h3>
+        <ol>
+          <li v-for="(event,index) in events" :key="index" :class="event.tone">
+            <time>{{ event.tone === 'wait' ? '当前' : time(event.at) }}</time>
+            <b>{{ event.title }}</b>
+            <span>{{ event.info }} <RouterLink v-if="event.link" :to="'/trade-order/'+event.link">交易单 #{{ event.link }} ↗</RouterLink></span>
+          </li>
+        </ol>
+      </section>
       <RebalanceResultPanel :order-id="order.id" :status="order.status"/>
 
       <h3>基础信息</h3>
@@ -266,6 +291,16 @@ watch(() => route.params.id, raw => {
 </template>
 
 <style scoped>
+.lifecycle ol { margin:0; padding:14px 20px; list-style:none; background:#f7faff; border-radius:10px }
+.lifecycle li { position:relative; display:grid; grid-template-columns:160px 140px 1fr; gap:8px; padding:8px 0 8px 24px; overflow-wrap:anywhere; font-size:13px; --dot:var(--blue) }
+.lifecycle li:not(:last-child)::before { content:""; position:absolute; left:5px; top:18px; height:100%; width:2px; background:#d6e1f3 }
+.lifecycle li::after { content:""; position:absolute; left:0; top:12px; width:8px; height:8px; border-radius:50%; border:2px solid white; background:var(--dot); box-shadow:0 0 0 1px var(--dot) }
+.lifecycle li.good { --dot:var(--green) }
+.lifecycle li.bad { --dot:#bb4235 }
+.lifecycle li.wait { --dot:#b36b09 }
+.lifecycle b { color:var(--dot) }
+.lifecycle time { color:var(--muted) }
+@media(max-width:780px) { .lifecycle li { grid-template-columns:1fr; gap:2px } }
 .back{margin-left:auto}
 .headline{display:flex;align-items:center;gap:18px;border:1px solid var(--line);padding:18px 22px;background:#f8fbfd}
 .headline small{display:block}

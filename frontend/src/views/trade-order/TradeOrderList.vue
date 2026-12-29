@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElConfigProvider, ElPagination } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { api, session, type Workspace } from '../../api/trade'
+import { duplicateOrders, type Duplicate } from './orderInsights'
 import TradeOrderDecision from '../../components/TradeOrderDecision.vue'
 import {
   fetchOrders, sourceLabels, statusLabels,
@@ -49,12 +50,21 @@ const toIso = (local: string) => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
 
+const warnings = ref(new Map<number, Duplicate[]>())
+const scanError = ref(false)
+let scan = 0
 async function loadAccounts() {
+  const seq = ++scan
   try {
     const workspace = await api<Workspace>('workspace')
+    if (seq !== scan) return
+    warnings.value = duplicateOrders(workspace)
+    scanError.value = false
     accounts.value = workspace.accounts.map(a => ({ id: a.id, name: a.name }))
   } catch {
-    // 账户下拉仅用于筛选；工作台快照失败不影响交易单列表本身。
+    if (seq !== scan) return
+    scanError.value = true
+    warnings.value.clear()
     accounts.value = []
   }
 }
@@ -74,6 +84,7 @@ async function load() {
       page: page.value,
       size: size.value,
     })
+    void loadAccounts()
     orders.value = result.items
     total.value = result.total
     if (page.value > 1 && result.items.length === 0 && result.total > 0) {
@@ -135,7 +146,6 @@ function applyLinkedFilters() {
 
 watch(() => [route.query.status, route.query.accountId], applyLinkedFilters)
 onMounted(() => {
-  void loadAccounts()
   applyLinkedFilters()
 })
 </script>
@@ -151,6 +161,7 @@ onMounted(() => {
     <ElAlert v-if="error" :title="error" type="error" show-icon @close="error = ''"/>
     <ElAlert v-if="decisionNotice" :title="decisionNotice.text" :type="decisionNotice.type" show-icon @close="decisionNotice = null"/>
 
+    <ElAlert v-if="scanError" type="warning" title="重复交易检查暂不可用，请刷新后核对。"/>
     <button v-if="mobile" class="filter-toggle" aria-controls="order-filters" :aria-expanded="expanded" @click="expanded = !expanded">
       {{ expanded ? '收起筛选' : '筛选交易单' }}{{ filterCount ? '（' + filterCount + '）' : '' }}
       <span aria-hidden="true">{{ expanded ? '▴' : '▾' }}</span>
@@ -206,6 +217,7 @@ onMounted(() => {
               <td>
                 <RouterLink :to="'/trade-order/' + o.id">{{ o.orderNo }}</RouterLink>
                 <small> #{{ o.id }}</small>
+                <RouterLink v-if="warnings.has(o.id)" class="repeat-label" :to="'/trade-order/' + o.id">疑似重复 · {{ warnings.get(o.id)?.length }} 笔</RouterLink>
               </td>
               <td><span class="tag" :class="{ neutral: o.sourceType !== 'OPEN' }">{{ sourceLabels[o.sourceType] || o.sourceType }}</span></td>
               <td>{{ o.accountId }} · {{ o.accountName }}</td>
@@ -233,6 +245,7 @@ onMounted(() => {
             <span class="tag" :class="'status-' + o.status.toLowerCase()">{{ statusLabels[o.status] || o.status }}</span>
           </div>
           <p class="order-card-reference">{{ o.orderNo }} · {{ sourceLabels[o.sourceType] || o.sourceType }}</p>
+          <RouterLink v-if="warnings.has(o.id)" class="repeat-label" :to="'/trade-order/' + o.id">疑似重复 · {{ warnings.get(o.id)?.length }} 笔</RouterLink>
           <div class="order-card-footer">
             <div class="order-card-amount">
               <span class="muted">申请总金额（元）</span>
@@ -265,6 +278,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.repeat-label { display:block; width:fit-content; font-size:12px; border-radius:5px; background:#fff3d9; color:#91470b; padding:2px 8px; margin-top:4px }
 .filters label{white-space:nowrap}
 .control{height:33px;border:1px solid #d6dfe7;border-radius:3px;color:#384a60;background:white;padding:0 10px}
 .control[type="text"]{width:160px}

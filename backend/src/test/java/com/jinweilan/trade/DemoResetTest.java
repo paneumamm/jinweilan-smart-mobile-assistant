@@ -52,7 +52,13 @@ class DemoResetTest {
         var restored = request(trader, "workspace", null, 200);
         assertEquals(initial.get("accounts"), restored.get("accounts"));
         assertEquals(initial.get("portfolios"), restored.get("portfolios"));
-        assertEquals(9, restored.get("funds").size());
+        assertEquals(24, restored.get("funds").size());
+        for (String category : java.util.List.of("权益", "固收", "混合")) {
+            assertEquals(5, db.queryForObject("""
+                    SELECT COUNT(*) FROM fund WHERE category=? AND status='ACTIVE'
+                    AND subscription_status='OPEN' AND redemption_status='OPEN'
+                    """, Integer.class, category));
+        }
         for (var fund : restored.get("funds")) {
             var history = fund.get("navHistory");
             assertEquals(7, history.size());
@@ -69,6 +75,14 @@ class DemoResetTest {
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM rebalance_plan", Integer.class));
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM sys_user_role", Integer.class));
         request(advisor, "demo/reset", Map.of("confirmation", "RESET_DEMO", "latestOrderId", 0), 200);
+        var repeated = request(trader, "workspace", null, 200).get("funds");
+        assertEquals(24, repeated.size());
+        for (int i = 0; i < repeated.size(); i++) {
+            var expected = restored.get("funds").get(i);
+            assertEquals(expected.get("code"), repeated.get(i).get("code"));
+            assertEquals(expected.get("navHistory"), repeated.get(i).get("navHistory"));
+            assertEquals(expected.get("risk_level"), repeated.get(i).get("risk_level"));
+        }
         assertTrue(request(advisor, "plans", plan, 200).get(0).asLong() > retry);
     }
 
