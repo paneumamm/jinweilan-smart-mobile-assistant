@@ -37,14 +37,25 @@ function Start-ProjectServiceWindow {
 }
 
 try {
-    if (-not (Test-ProjectHealth "${backendHealth}?probe=live" 'SKIPPED')) {
-        Write-Host '正在启动后端。'
-        Start-ProjectServiceWindow 'start-backend.ps1'
-    }
+    $devScript = Join-Path $project '.local\start-dev.ps1'
+    $devDatabase = Join-Path $env:LOCALAPPDATA 'Jinweilan\DevRuntime\database\app.xml'
+    $useDevRuntime = (Test-Path -LiteralPath $devScript -PathType Leaf) -and
+        (Test-Path -LiteralPath $devDatabase -PathType Leaf) -and
+        !$env:DB_URL -and !$env:DB_USER -and !$env:DB_PASSWORD -and
+        (!$env:SPRING_PROFILES_ACTIVE -or $env:SPRING_PROFILES_ACTIVE -eq 'dev')
 
-    if (-not (Test-ProjectLoginPage)) {
-        Write-Host '正在启动前端。'
-        Start-ProjectServiceWindow 'start-frontend.ps1'
+    if ($useDevRuntime) {
+        Write-Host '使用本机教学环境启动项目（MySQL 3307）。'
+        & $devScript
+    } else {
+        if (-not (Test-ProjectHealth "${backendHealth}?probe=live" 'SKIPPED')) {
+            Write-Host '正在启动后端。'
+            Start-ProjectServiceWindow 'start-backend.ps1'
+        }
+        if (-not (Test-ProjectLoginPage)) {
+            Write-Host '正在启动前端。'
+            Start-ProjectServiceWindow 'start-frontend.ps1'
+        }
     }
 
     Write-Host '正在等待网页和数据库就绪。首次启动可能需要下载依赖。'
